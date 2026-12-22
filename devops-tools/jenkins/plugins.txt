@@ -1,0 +1,9 @@
+configuration-as-code
+workflow-aggregator
+git
+github
+kubernetes
+credentials-binding
+pipeline-stage-view
+junit
+warnings-ng

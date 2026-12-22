@@ -1,0 +1,17 @@
+groups:
+  - name: toolkit
+    rules:
+      - alert: ToolkitTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus target down: {{ $labels.job }} / {{ $labels.instance }}"
+      - alert: ToolkitHttpProbeFailed
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP probe failed: {{ $labels.instance }}"

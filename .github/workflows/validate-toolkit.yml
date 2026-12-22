@@ -1,0 +1,19 @@
+name: Toolkit Configuration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare fake local-only environment
+        run: cp devops-tools/.env.example devops-tools/.env
+      - name: Parse Compose
+        run: docker compose -f devops-tools/compose.yaml config --quiet
+      - name: Verify YAML syntax
+        run: python -m pip install --quiet pyyaml && python -c "import yaml; yaml.safe_load(open('devops-tools/compose.yaml'))"

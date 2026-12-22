@@ -1,0 +1,20 @@
+pipeline {
+  agent any
+  options { timestamps(); disableConcurrentBuilds() }
+  parameters { string(name: 'IMAGE', defaultValue: 'ghcr.io/OWNER/APP:TAG', description: 'Immutable tested image to deploy') }
+  stages {
+    stage('Checkout') { steps { checkout scm } }
+    stage('Test') { steps {
+      sh 'test -f pom.xml || { echo "No pom.xml: configure a real Maven application repository"; exit 1; }'
+      sh 'mvn -B test'
+    } }
+    stage('Scan (integration placeholder)') {
+      steps { echo 'Configure SonarQube quality gate, Trivy scanning and registry credentials before deploying.' }
+    }
+    stage('Deploy (disabled starter)') {
+      when { expression { return false } }
+      steps { sh 'helm upgrade --install sample ./chart -n demo --create-namespace --atomic --wait' }
+    }
+  }
+  post { always { junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml' } }
+}

@@ -1,0 +1,5 @@
+route:
+  receiver: default
+receivers:
+  - name: default
+# Learning demonstration only. Configure Slack/email/webhook receiver before relying on alerts.
