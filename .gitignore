@@ -1,0 +1,15 @@
+.env
+**/.env
+**/.env.local
+*.log
+*.pem
+*.key
+*.kubeconfig
+kubeconfig
+**/data/
+**/postgres_data/
+**/jfrog_data/
+**/vault-logs/
+**/fluentd-pos/
+.idea/
+.vscode/
