@@ -137,11 +137,22 @@ services:
     profiles: [monitoring]
     volumes: ["./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro"]
     logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+  # One-shot volume permission fix. Loki runs as UID/GID 10001 by default.
+  loki-volume-init:
+    image: busybox:1.37
+    user: "0:0"
+    restart: "no"
+    networks: [tools]
+    profiles: [logging]
+    volumes: [loki_data:/loki]
+    command: ["sh", "-ec", "mkdir -p /loki/chunks /loki/rules && chown -R 10001:10001 /loki"]
   loki:
     image: ${LOKI_IMAGE}
     restart: unless-stopped
     networks: [tools]
     profiles: [logging]
+    depends_on:
+      loki-volume-init: {condition: service_completed_successfully}
     ports: ["${BIND_IP:-127.0.0.1}:${LOKI_PORT}:3100"]
     volumes:
       - ./logging/loki.yml:/etc/loki/config.yml:ro

@@ -8,7 +8,7 @@ GitHub push → Jenkins → Maven/test → SonarQube quality gate → Trivy → 
 
 **Status:** The Jenkinsfile is a starter template, not a completed end-to-end pipeline. Deployment is deliberately disabled until real application credentials, Helm chart, scans and gates are configured.
 
-## Services (16)
+## Services (16 application containers + 1 one-shot initializer)
 
 | Compose profile | Tools |
 |---|---|
@@ -17,7 +17,7 @@ GitHub push → Jenkins → Maven/test → SonarQube quality gate → Trivy → 
 | artifacts | Nexus Repository |
 | secrets | single-node Vault **dev** (not HA) |
 | monitoring | Prometheus, Grafana, Alertmanager, node-exporter, cAdvisor, blackbox-exporter |
-| logging | Loki, Alloy |
+| logging | Loki, Alloy, and a one-shot Loki volume-permission initializer |
 | elk | Elasticsearch + Kibana (optional, resource-heavy) |
 | security | Trivy one-shot |
 
@@ -55,6 +55,10 @@ Web UIs are bound to **127.0.0.1** on EC2. Access using SSH tunnels or an authen
 | Kibana | 5601 |
 
 SSH example: `ssh -L 3000:127.0.0.1:3000 -L 8080:127.0.0.1:8080 ubuntu@YOUR_EC2_HOST`
+
+## Loki storage permissions
+
+Loki runs with UID/GID `10001` and a newly-created Docker named volume may initially be root-owned. Compose now runs `loki-volume-init` (BusyBox, root, scoped only to the `loki_data` named volume) before Loki, creates its storage directories and assigns UID/GID `10001`. The initializer is a one-shot container; it is **expected** to exit successfully rather than remain running. Verify with `docker compose -f compose.yaml --profile logging ps --all` and check Loki readiness using `curl -fsS http://127.0.0.1:3100/ready`. If it still fails, inspect `docker compose -f compose.yaml logs loki loki-volume-init`. Never run `docker compose down -v` for this repair.
 
 ## Image management
 
