@@ -96,6 +96,7 @@ def ensure_env():
     values = parse_env(ENV_FILE)
     example = parse_env(ENV_EXAMPLE)
     created = not ENV_FILE.exists()
+    admin_password_generated = not values.get("TOOLKIT_DASHBOARD_ADMIN_PASSWORD") or values.get("TOOLKIT_DASHBOARD_ADMIN_PASSWORD") == "CHANGE_ME"
     for key, value in example.items():
         if key not in values or not values[key] or values[key] == "CHANGE_ME":
             values[key] = value
@@ -108,10 +109,10 @@ def ensure_env():
     write_env(values)
     for key, value in values.items():
         os.environ[key] = value
-    return created, values
+    return created, values, admin_password_generated
 
 
-ENV_CREATED, ENV_VALUES = ensure_env()
+ENV_CREATED, ENV_VALUES, ADMIN_PASSWORD_GENERATED = ensure_env()
 PORT = int(os.environ.get("TOOLKIT_DASHBOARD_PORT", "8765"))
 BIND = os.environ.get("TOOLKIT_DASHBOARD_BIND", "0.0.0.0")
 COMPOSE = Path(os.environ.get("TOOLKIT_COMPOSE_FILE", str(COMPOSE)))
@@ -320,6 +321,7 @@ if __name__ == "__main__":
         raise SystemExit("Compose file not found: " + str(COMPOSE))
     if ENV_CREATED:
         print("Created .env with generated secrets (permissions 0600).")
+    if ADMIN_PASSWORD_GENERATED:
         print("Dashboard username: admin")
         print("Dashboard initial password: " + os.environ["TOOLKIT_DASHBOARD_ADMIN_PASSWORD"])
         print("Save this password now; it can be changed in Dashboard Settings.")
