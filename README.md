@@ -643,22 +643,32 @@ Implementation rules:
 **Do not expose administration services publicly or delete volumes while troubleshooting.**
 
 
-## 15. Web Control Center — individual Start / Stop
+## 15. Web Control Center — live service and configuration management
 
-An authenticated dashboard is available in `devops-tools/dashboard/`. It starts independently of Docker service state, initializes missing `.env` settings from `.env.example`, generates strong passwords, and controls the profile-based `compose.yaml` stack without accepting arbitrary shell commands.
+The authenticated dashboard in `devops-tools/dashboard/` is the control plane for the learning stack. It provides a responsive overview, service-group controls, individual Start/Stop buttons, and configuration sections for network settings, service ports, credentials and image tags.
 
 On EC2:
 
 ```bash
-cd /root/toolkit
+cd /home/ec2-user/toolkit
 git pull --ff-only origin main
 cd devops-tools
 chmod +x dashboard/start.sh
 ./dashboard/start.sh
 ```
 
-On first launch, copy the generated dashboard password from the terminal. Sign in with username `admin`; change the password in Toolkit configuration. Open `http://YOUR_EC2_PUBLIC_IP:8765` when the dashboard bind address is `0.0.0.0`. The dashboard settings page controls dashboard bind/port, tool bind address and service ports, Grafana password, SonarDB password and Vault dev token. Grafana and SonarDB credentials are rotated live when their containers are running; for stopped services, a new value initializes a fresh volume, while an existing volume may need the service started before saving the new password again. Changing the Vault dev token recreates its dev container and resets development state. Restart the dashboard after changing its own bind, port or login password.
+On first launch, copy the generated dashboard password from the terminal. Sign in as `admin`. Default address: `http://YOUR_EC2_PUBLIC_IP:8765` (dashboard bind `0.0.0.0`). Restrict TCP 8765 in the EC2 Security Group to your own public IP (/32), never the whole Internet. Plain HTTP does not encrypt credentials; use SSH tunnel, VPN or HTTPS reverse proxy on untrusted networks.
 
-**Security:** dashboard HTTP Basic Authentication is enabled. Restrict TCP 8765 in the EC2 Security Group to your own public IP (/32); never allow the whole Internet. Plain HTTP does not encrypt credentials, so use an SSH tunnel, VPN or HTTPS reverse proxy on untrusted networks. Individual tool web UIs remain loopback-bound (`BIND_IP=127.0.0.1`) by default; change this in dashboard settings only when required and restrict each exposed port. The dashboard requires Python 3; Docker may be stopped when the dashboard starts.
+### Live configuration
 
-The existing Compose profiles already isolate these tool groups. Keeping one Compose project preserves shared networking, dependencies and named volumes; the dashboard starts only the selected profile/service rather than launching every tool.
+- Change host-side service ports from Configuration. Running affected services are automatically recreated with the new port mapping; stopped services use the new value on next start. Named volumes are retained.
+- Changing tool bind address recreates running services that publish ports.
+- Dashboard bind and dashboard port changes restart the dashboard listener automatically; reconnect using the new address.
+- Grafana and SonarDB passwords are rotated live when their containers are running. Vault dev-token changes recreate Vault and reset its development state.
+- Image tags are saved to .env and used on the next container recreation; image pulls are not automatic.
+
+The dashboard creates .env from .env.example, generates strong secrets and writes it with permissions 0600. Never commit or share .env. Keep individual tool web UIs loopback-bound (BIND_IP=127.0.0.1) unless direct access is required; if enabling 0.0.0.0, restrict each exposed port in the EC2 Security Group to your own IP.
+
+See [Dashboard operations and troubleshooting](devops-tools/dashboard/README.md) for full port mapping, recovery steps, credential behavior, and security guidance.
+
+The existing Compose profiles isolate tool groups. Keeping one Compose project preserves shared networking, dependencies and named volumes; the dashboard starts only selected services rather than launching every tool.
