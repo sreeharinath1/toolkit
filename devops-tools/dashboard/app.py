@@ -146,7 +146,7 @@ details{margin:18px 0;background:#111b30;border:1px solid var(--line);border-rad
 <div class="top"><div><h1>DevOps Toolkit</h1><div class="sub">Control Center · Start only what you need</div></div><span class="pill" id="summary">Loading status…</span></div>
 <div class="notice">Configure passwords, service ports and network binding here. Dashboard access is password-protected. Keep EC2 Security Group inbound rules restricted to your own IP. Vault runs in development mode only.</div>
 <details id="settings"><summary>⚙ Toolkit configuration · passwords · network · ports</summary>
-<div class="hint">Changes to dashboard bind address, dashboard port or dashboard login take effect after restarting the dashboard. Service ports and passwords are read by Docker Compose on the next service start.</div>
+<div class="hint">Dashboard bind, port and login changes require a dashboard restart. Grafana and SonarDB passwords are rotated live when their containers are running; if stopped, saved values are used for first initialization (existing volumes may need the service started before rotating). Changing the Vault dev token recreates Vault and resets its development state.</div>
 <form id="configForm"><div class="formgrid" id="configFields"></div><div class="formactions"><button class="btn start" type="submit">Save configuration</button><button class="btn" type="button" id="reloadConfig">Reload saved values</button><span class="hint">Secrets are stored in devops-tools/.env with file permissions 0600. Never commit this file.</span></div></form>
 </details>
 <div id="groups"></div><div id="message" role="status"></div>
