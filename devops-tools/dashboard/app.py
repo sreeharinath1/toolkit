@@ -20,6 +20,7 @@ SECRET_KEYS = {"SONAR_DB_PASSWORD", "GRAFANA_ADMIN_PASSWORD", "VAULT_DEV_ROOT_TO
 CONFIG_KEYS = {
     "TOOLKIT_DASHBOARD_BIND", "TOOLKIT_DASHBOARD_PORT", "TOOLKIT_DASHBOARD_ADMIN_PASSWORD",
     "BIND_IP", "JENKINS_HTTP_PORT", "SONAR_PORT", "NEXUS_PORT", "GRAFANA_PORT",
+    "NODE_EXPORTER_PORT", "CADVISOR_PORT", "BLACKBOX_PORT", "ALLOY_PORT",
     "PROMETHEUS_PORT", "ALERTMANAGER_PORT", "VAULT_PORT", "KIBANA_PORT",
     "ELASTIC_PORT", "LOKI_PORT", "SONAR_DB_PASSWORD", "GRAFANA_ADMIN_PASSWORD",
     "VAULT_DEV_ROOT_TOKEN", "JENKINS_IMAGE", "SONAR_IMAGE", "POSTGRES_IMAGE", "NEXUS_IMAGE",
@@ -29,7 +30,7 @@ CONFIG_KEYS = {
 }
 PORT_KEYS = {"TOOLKIT_DASHBOARD_PORT", "JENKINS_HTTP_PORT", "SONAR_PORT", "NEXUS_PORT",
              "GRAFANA_PORT", "PROMETHEUS_PORT", "ALERTMANAGER_PORT", "VAULT_PORT",
-             "KIBANA_PORT", "ELASTIC_PORT", "LOKI_PORT"}
+             "KIBANA_PORT", "ELASTIC_PORT", "LOKI_PORT", "NODE_EXPORTER_PORT", "CADVISOR_PORT", "BLACKBOX_PORT", "ALLOY_PORT"}
 SERVICES = {
     "jenkins": ("ci", "Jenkins", "CI/CD"),
     "sonarqube": ("quality", "SonarQube", "Code Quality"),
@@ -145,7 +146,7 @@ def ensure_env():
             values[key] = token_urlsafe(28 if key != "VAULT_DEV_ROOT_TOKEN" else 24)
     values.setdefault("TOOLKIT_DASHBOARD_BIND", "0.0.0.0")
     values.setdefault("TOOLKIT_DASHBOARD_PORT", "8765")
-    values.setdefault("BIND_IP", "127.0.0.1")
+    values.setdefault("BIND_IP", "0.0.0.0")
     write_env(values)
     for key, value in values.items():
         os.environ[key] = value
@@ -198,6 +199,7 @@ const fields=[
 {key:"TOOLKIT_DASHBOARD_PORT",label:"Dashboard port",type:"number",section:"network",help:"Control panel listener. It restarts automatically after save; reopen the new URL."},
 {key:"BIND_IP",label:"Tool UI bind address",type:"select",opts:["127.0.0.1","0.0.0.0"],section:"network",help:"Keep loopback unless direct browser access to tool UIs is required."},
 {key:"JENKINS_HTTP_PORT",label:"Jenkins host port",type:"number",section:"ports",service:"jenkins"},{key:"SONAR_PORT",label:"SonarQube host port",type:"number",section:"ports",service:"sonarqube"},{key:"NEXUS_PORT",label:"Nexus host port",type:"number",section:"ports",service:"nexus"},{key:"GRAFANA_PORT",label:"Grafana host port",type:"number",section:"ports",service:"grafana"},{key:"PROMETHEUS_PORT",label:"Prometheus host port",type:"number",section:"ports",service:"prometheus"},{key:"ALERTMANAGER_PORT",label:"Alertmanager host port",type:"number",section:"ports",service:"alertmanager"},{key:"VAULT_PORT",label:"Vault host port",type:"number",section:"ports",service:"vault"},{key:"KIBANA_PORT",label:"Kibana host port",type:"number",section:"ports",service:"kibana"},{key:"ELASTIC_PORT",label:"Elasticsearch host port",type:"number",section:"ports",service:"elasticsearch"},{key:"LOKI_PORT",label:"Loki host port",type:"number",section:"ports",service:"loki"},
+{key:"NODE_EXPORTER_PORT",label:"Node Exporter host port",type:"number",section:"ports",service:"node-exporter"},{key:"CADVISOR_PORT",label:"cAdvisor host port",type:"number",section:"ports",service:"cadvisor"},{key:"BLACKBOX_PORT",label:"Blackbox Exporter host port",type:"number",section:"ports",service:"blackbox-exporter"},{key:"ALLOY_PORT",label:"Alloy UI host port",type:"number",section:"ports",service:"alloy"},
 {key:"TOOLKIT_DASHBOARD_ADMIN_PASSWORD",label:"Dashboard admin password",type:"password",section:"credentials",help:"Login username: admin. New password takes effect after dashboard restart."},{key:"GRAFANA_ADMIN_PASSWORD",label:"Grafana admin password",type:"password",section:"credentials",help:"Grafana username: admin."},{key:"SONAR_DB_PASSWORD",label:"SonarQube database password",type:"password",section:"credentials"},{key:"VAULT_DEV_ROOT_TOKEN",label:"Vault development root token",type:"password",section:"credentials",help:"Development mode only. Changing this restarts Vault and resets its dev state."},
 {key:"JENKINS_IMAGE",label:"Jenkins image",type:"text",section:"images"},{key:"SONAR_IMAGE",label:"SonarQube image",type:"text",section:"images"},{key:"POSTGRES_IMAGE",label:"PostgreSQL image",type:"text",section:"images"},{key:"NEXUS_IMAGE",label:"Nexus image",type:"text",section:"images"},{key:"VAULT_IMAGE",label:"Vault image",type:"text",section:"images"},{key:"PROM_IMAGE",label:"Prometheus image",type:"text",section:"images"},{key:"GRAFANA_IMAGE",label:"Grafana image",type:"text",section:"images"},{key:"ALERT_IMAGE",label:"Alertmanager image",type:"text",section:"images"},{key:"NODE_EXPORTER_IMAGE",label:"Node Exporter image",type:"text",section:"images"},{key:"CADVISOR_IMAGE",label:"cAdvisor image",type:"text",section:"images"},{key:"BLACKBOX_IMAGE",label:"Blackbox Exporter image",type:"text",section:"images"},{key:"LOKI_IMAGE",label:"Loki image",type:"text",section:"images"},{key:"ALLOY_IMAGE",label:"Alloy image",type:"text",section:"images"},{key:"TRIVY_IMAGE",label:"Trivy image",type:"text",section:"images"},{key:"ELASTIC_IMAGE",label:"Elasticsearch image",type:"text",section:"images"},{key:"KIBANA_IMAGE",label:"Kibana image",type:"text",section:"images"}
 ];
@@ -372,11 +374,14 @@ class Handler(BaseHTTPRequestHandler):
                     "PROMETHEUS_PORT": ["prometheus"], "ALERTMANAGER_PORT": ["alertmanager"],
                     "VAULT_PORT": ["vault"], "KIBANA_PORT": ["kibana"],
                     "ELASTIC_PORT": ["elasticsearch"], "LOKI_PORT": ["loki"],
+                    "NODE_EXPORTER_PORT": ["node-exporter"], "CADVISOR_PORT": ["cadvisor"],
+                    "BLACKBOX_PORT": ["blackbox-exporter"], "ALLOY_PORT": ["alloy"],
                 }
                 changed_services = set()
                 if values.get("BIND_IP") != previous.get("BIND_IP"):
                     changed_services.update(running.intersection({"jenkins", "sonarqube", "nexus", "grafana",
-                        "prometheus", "alertmanager", "vault", "kibana", "elasticsearch", "loki"}))
+                        "prometheus", "alertmanager", "vault", "kibana", "elasticsearch", "loki",
+                        "node-exporter", "cadvisor", "blackbox-exporter", "alloy"}))
                 for env_key, service_names in port_services.items():
                     if values.get(env_key) != previous.get(env_key):
                         changed_services.update(running.intersection(service_names))
