@@ -641,3 +641,30 @@ Implementation rules:
 **Maintainer:** [sreeharinath1](https://github.com/sreeharinath1)  
 **Primary file for this lab:** `devops-tools/compose.yaml`  
 **Do not expose administration services publicly or delete volumes while troubleshooting.**
+
+
+## 15. Web Control Center — individual Start / Stop
+
+A loopback-only web dashboard is available in `devops-tools/dashboard/`. It controls the current profile-based `compose.yaml` stack without accepting arbitrary shell commands.
+
+On EC2:
+
+```bash
+cd /root/toolkit
+git pull --ff-only origin main
+cd devops-tools
+chmod +x dashboard/start.sh
+./dashboard/start.sh
+```
+
+Keep the process running. From Windows PowerShell, open an SSH tunnel:
+
+```powershell
+ssh -i "C:\\path\\to\\your-key.pem" -N -L 8765:127.0.0.1:8765 ec2-user@YOUR_EC2_PUBLIC_IP
+```
+
+Open `http://localhost:8765` on your laptop. The dashboard supports individual service controls and group controls for CI/CD, Code Quality, Monitoring, Logging, Artifacts, Secrets Lab and ELK. It refreshes container status periodically.
+
+**Security:** the dashboard binds only to EC2 loopback (127.0.0.1). Do not expose port 8765 in the EC2 security group or change the bind address. Use the SSH tunnel. The dashboard requires Python 3 and Docker Compose access. Stopping containers preserves named volumes.
+
+The existing Compose profiles already isolate these tool groups. Keeping one Compose project preserves shared networking, dependencies and named volumes; the dashboard starts only the selected profile/service rather than launching every tool.
