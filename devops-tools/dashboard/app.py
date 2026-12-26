@@ -187,6 +187,26 @@ def compose(*args, timeout=90):
     return subprocess.run(BASE + list(args), cwd=ROOT, text=True, capture_output=True, timeout=timeout)
 
 
+def running_services():
+    result = compose("--profile", "*", "ps", "--format", "json")
+    if result.returncode != 0:
+        return set()
+    raw = result.stdout.strip()
+    if not raw:
+        return set()
+    try:
+        rows = json.loads(raw) if raw.startswith("[") else [json.loads(line) for line in raw.splitlines() if line.strip()]
+    except json.JSONDecodeError:
+        return set()
+    if not isinstance(rows, list):
+        rows = [rows]
+    return {
+        row.get("Service") or row.get("Name", "")
+        for row in rows
+        if (row.get("State") or row.get("Status") or "").lower().startswith(("running", "up"))
+    }
+
+
 def status():
     result = compose("--profile", "*", "ps", "-a", "--format", "json")
     if result.returncode != 0:
@@ -291,8 +311,42 @@ class Handler(BaseHTTPRequestHandler):
                 configured_ports = [values.get(key, "") for key in PORT_KEYS]
                 if len(configured_ports) != len(set(configured_ports)):
                     return self.send(400, {"error": "Each dashboard and service port must be unique"})
+                previous = parse_env(ENV_FILE)
                 write_env(values)
-                return self.send(200, {"message": "Configuration saved. Restart the dashboard to apply dashboard bind, port or login changes. New service settings apply the next time that service starts."})
+                notes = []
+                running = running_services()
+                if values.get("GRAFANA_ADMIN_PASSWORD") != previous.get("GRAFANA_ADMIN_PASSWORD"):
+                    if "grafana" in running:
+                        rotated = compose("exec", "-T", "grafana", "grafana", "cli", "admin", "reset-admin-password",
+                                          values["GRAFANA_ADMIN_PASSWORD"], timeout=90)
+                        if rotated.returncode:
+                            notes.append("Grafana password saved in .env but live rotation failed: " +
+                                         (rotated.stderr or rotated.stdout)[-700:])
+                    else:
+                        notes.append("Grafana is stopped. A fresh Grafana volume will use this password; for an existing volume, start Grafana and save the password again to rotate its stored login.")
+                if values.get("SONAR_DB_PASSWORD") != previous.get("SONAR_DB_PASSWORD"):
+                    if "sonar-db" in running:
+                        sql = "ALTER USER sonar WITH PASSWORD '" + values["SONAR_DB_PASSWORD"].replace("'", "''") + "';"
+                        rotated = compose("exec", "-T", "sonar-db", "psql", "-U", "sonar", "-d", "sonar", "-c", sql, timeout=90)
+                        if rotated.returncode:
+                            notes.append("SonarDB password saved in .env but live database rotation failed: " +
+                                         (rotated.stderr or rotated.stdout)[-700:])
+                        elif "sonarqube" in running:
+                            restarted = compose("--profile", "quality", "up", "-d", "--force-recreate", "sonarqube", timeout=600)
+                            if restarted.returncode:
+                                notes.append("SonarDB password was rotated; SonarQube recreation failed. Start the SonarQube service again.")
+                    else:
+                        notes.append("SonarDB is stopped. A fresh database volume will use this password; for an existing volume, start Code Quality and save the password again to rotate the stored database user.")
+                if values.get("VAULT_DEV_ROOT_TOKEN") != previous.get("VAULT_DEV_ROOT_TOKEN") and "vault" in running:
+                    restarted = compose("--profile", "secrets", "up", "-d", "--force-recreate", "vault", timeout=180)
+                    if restarted.returncode:
+                        notes.append("Vault token was saved but Vault restart failed: " + (restarted.stderr or restarted.stdout)[-500:])
+                    else:
+                        notes.append("Vault dev container restarted; its in-memory development secrets were reset.")
+                message = "Configuration saved. Restart the dashboard to apply dashboard bind, port or login changes. Service ports apply when services are recreated."
+                if notes:
+                    message += " " + " ".join(notes)
+                return self.send(200, {"message": message})
             if self.path != "/api/action":
                 return self.send(404, {"error": "Not found"})
             kind, target = data.get("kind"), data.get("target")
