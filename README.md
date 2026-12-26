@@ -645,7 +645,7 @@ Implementation rules:
 
 ## 15. Web Control Center — individual Start / Stop
 
-A loopback-only web dashboard is available in `devops-tools/dashboard/`. It controls the current profile-based `compose.yaml` stack without accepting arbitrary shell commands.
+An authenticated dashboard is available in `devops-tools/dashboard/`. It starts independently of Docker service state, initializes missing `.env` settings from `.env.example`, generates strong passwords, and controls the profile-based `compose.yaml` stack without accepting arbitrary shell commands.
 
 On EC2:
 
@@ -657,14 +657,8 @@ chmod +x dashboard/start.sh
 ./dashboard/start.sh
 ```
 
-Keep the process running. From Windows PowerShell, open an SSH tunnel:
+On first launch, copy the generated dashboard password from the terminal. Sign in with username `admin`; change the password in Toolkit configuration. Open `http://YOUR_EC2_PUBLIC_IP:8765` when the dashboard bind address is `0.0.0.0`. The dashboard settings page controls dashboard bind/port, tool bind address and service ports, Grafana password, SonarDB password and Vault dev token. Restart the dashboard after changing its own bind, port or login password.
 
-```powershell
-ssh -i "C:\\path\\to\\your-key.pem" -N -L 8765:127.0.0.1:8765 ec2-user@YOUR_EC2_PUBLIC_IP
-```
-
-Open `http://localhost:8765` on your laptop. The dashboard supports individual service controls and group controls for CI/CD, Code Quality, Monitoring, Logging, Artifacts, Secrets Lab and ELK. It refreshes container status periodically.
-
-**Security:** the dashboard binds only to EC2 loopback (127.0.0.1). Do not expose port 8765 in the EC2 security group or change the bind address. Use the SSH tunnel. The dashboard requires Python 3 and Docker Compose access. Stopping containers preserves named volumes.
+**Security:** dashboard HTTP Basic Authentication is enabled. Restrict TCP 8765 in the EC2 Security Group to your own public IP (/32); never allow the whole Internet. Plain HTTP does not encrypt credentials, so use an SSH tunnel, VPN or HTTPS reverse proxy on untrusted networks. Individual tool web UIs remain loopback-bound (`BIND_IP=127.0.0.1`) by default; change this in dashboard settings only when required and restrict each exposed port. The dashboard requires Python 3; Docker may be stopped when the dashboard starts.
 
 The existing Compose profiles already isolate these tool groups. Keeping one Compose project preserves shared networking, dependencies and named volumes; the dashboard starts only the selected profile/service rather than launching every tool.
