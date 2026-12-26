@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static validation for the DevOps Toolkit Compose stack and public port map."""
 from pathlib import Path
+import re
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,13 +25,13 @@ for name, service in services.items():
     for mapping in service.get("ports", []):
         spec = mapping if isinstance(mapping, str) else str(mapping.get("published", ""))
         assert "${BIND_IP:-0.0.0.0}" in spec, f"{name} must use configurable BIND_IP: {spec}"
-        port_key = spec.split(":", 1)[1].split(":", 1)[0].rstrip("}")
-        if port_key.startswith("${") and port_key.endswith("}"):
-            port_key = port_key[2:-1].split(":-", 1)[0]
-        if port_key in env:
-            host_port = env[port_key]
-            assert host_port not in published, f"Host port collision: {host_port} used by {published.get(host_port)} and {name}"
-            published[host_port] = name
+        match = re.search(r"\\$\\{([A-Z_]+)(?::-([^}]+))?\\}", spec)
+        assert match, f"Port mapping must use an environment variable: {name} {spec}"
+        port_key = match.group(1)
+        assert port_key in env, f"Missing {port_key} in .env.example"
+        host_port = env[port_key]
+        assert host_port not in published, f"Host port collision: {host_port} used by {published.get(host_port)} and {name}"
+        published[host_port] = name
 
 required_ports = {
     "JENKINS_HTTP_PORT", "SONAR_PORT", "NEXUS_PORT", "GRAFANA_PORT",
