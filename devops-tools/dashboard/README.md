@@ -1,56 +1,114 @@
 # DevOps Toolkit Control Center
 
-The Python-standard-library dashboard controls the services in `compose.yaml`, initializes missing environment settings, and provides a protected settings page.
+Authenticated web control plane for the DevOps learning stack. Manage Docker Compose services, network settings, host ports, credentials and image tags.
 
-## Start the dashboard
+## Features
 
-From the `devops-tools` directory:
+- Responsive overview with running/stopped counts and group controls.
+- Individual Start/Stop controls for supported tools.
+- Central settings for bind addresses, dashboard port, service ports, passwords and image tags.
+- Live port updates: when a port or tool bind address changes, only affected running containers are recreated. Compose named volumes are retained.
+- Dashboard listener bind and port changes trigger an automatic listener restart.
+- Strong generated credentials; .env is written with mode 0600.
+- Fixed service allowlist; no arbitrary shell commands.
 
-```bash
-chmod +x dashboard/start.sh
-./dashboard/start.sh
-```
+## Install or update on EC2
 
-On first launch, the dashboard creates `.env` from `.env.example`, generates strong unique passwords and writes the file with permissions `0600`. The terminal prints the initial dashboard password **once**. Sign in with username `admin` and that generated password. Save it in a password manager; change it later in **Toolkit configuration**.
+Run from your EC2 instance:
 
-The dashboard starts even if Docker is stopped. If Docker Compose is unavailable, the dashboard still opens and shows the actual status/action error rather than failing to launch.
+    cd /home/ec2-user/toolkit
+    git pull --ff-only origin main
+    cd devops-tools
+    chmod +x dashboard/start.sh
+    ./dashboard/start.sh
 
-## Open from your laptop
+Requires Python 3. Docker and Docker Compose are needed for service controls, but the dashboard process can start while Docker is unavailable.
 
-The default dashboard listener is `0.0.0.0:8765`, protected by HTTP Basic Authentication. Open:
+On first run, the terminal prints the generated dashboard login once. Username: admin. Password: the generated value printed in the terminal. Save it in a password manager. Never commit or share it.
 
-```text
-http://YOUR_EC2_PUBLIC_IP:8765
-```
+## Open the dashboard
 
-In the EC2 Security Group, allow TCP 8765 **only from your own public IP/32**. Do not expose this control panel to `0.0.0.0/0`. Use HTTPS through a reverse proxy/VPN for access over untrusted networks.
+Default address: http://YOUR_EC2_PUBLIC_IP:8765 (bind 0.0.0.0, port 8765).
 
-To use localhost-only mode, open **Toolkit configuration**, set Dashboard bind address to `127.0.0.1`, save, then restart the dashboard. Use an SSH tunnel to access it remotely.
+In the EC2 Security Group, allow TCP 8765 only from your current public IP as a /32 source. Never expose this administration panel to 0.0.0.0/0. Basic Authentication protects the dashboard, but plain HTTP does not encrypt credentials. Use an SSH tunnel, VPN or HTTPS reverse proxy over untrusted networks.
 
-## Configure from the dashboard
+## Configuration
 
-Open **Toolkit configuration** to view or change:
+Open Configuration in the left navigation. Settings are grouped into Network, Service ports, Credentials and Images. Press Save & apply changes.
 
-- Dashboard bind address and port.
-- Tool web UI bind address and each published service port.
-- Dashboard login password.
-- Grafana admin password (username: `admin`).
-- SonarQube PostgreSQL password.
-- Vault development root token.
+### Network
 
-Image names and other Compose defaults are prefilled from `.env.example`. The dashboard never overwrites existing non-empty passwords. Changes are written atomically to `.env`. If Grafana or SonarDB is running, changing its password also rotates the live account; if stopped, the new value is used on first initialization, while an existing persistent volume may need the service started before you save the new password again. Changing the Vault dev token recreates Vault and resets its development state. Dashboard bind, port and login changes require restarting `./dashboard/start.sh`. If you change the dashboard password, use the new password after restart.
+- Dashboard bind: 0.0.0.0 listens on all EC2 interfaces; 127.0.0.1 is local-only.
+- Dashboard port: listener port for the control panel.
+- Tool UI bind: 127.0.0.1 keeps individual tool UIs private to the EC2 host; 0.0.0.0 publishes them on all interfaces.
 
-The tool web UI bind address defaults to `127.0.0.1` so individual tools are not published on every network interface by default. Change it to `0.0.0.0` only when needed, and restrict each corresponding EC2 Security Group port to your own IP.
+Changing dashboard bind or port restarts the dashboard listener automatically. Reopen the browser at the new address/port. If the selected port is occupied or blocked by the Security Group, recover over SSH by editing TOOLKIT_DASHBOARD_BIND and TOOLKIT_DASHBOARD_PORT in devops-tools/.env, then start the dashboard again.
 
-## Services
+### Service ports and live apply
 
-The dashboard has individual and group start/stop controls for CI/CD, Code Quality, Monitoring, Logging, Artifacts, Secrets Lab and optional ELK. It uses a fixed service/group allowlist and never accepts arbitrary shell commands. Compose named volumes are retained when containers are stopped.
+| Setting | Service | Default |
+|---|---|---:|
+| JENKINS_HTTP_PORT | Jenkins | 8080 |
+| SONAR_PORT | SonarQube | 9000 |
+| NEXUS_PORT | Nexus | 8081 |
+| GRAFANA_PORT | Grafana | 3000 |
+| PROMETHEUS_PORT | Prometheus | 9090 |
+| ALERTMANAGER_PORT | Alertmanager | 9093 |
+| VAULT_PORT | Vault | 8200 |
+| KIBANA_PORT | Kibana | 5601 |
+| ELASTIC_PORT | Elasticsearch | 9200 |
+| LOKI_PORT | Loki | 3100 |
 
-## Important security notes
+When a changed service is running, Save & apply executes Docker Compose with --force-recreate for that service. The old container is replaced and the new host port is applied; named volumes are retained. Stopped services use the new port on their next start.
 
-- The dashboard is protected with HTTP Basic Authentication. Use a strong unique dashboard password and restrict inbound access to your own IP.
-- Basic Authentication is not encrypted by plain HTTP. Use a VPN/SSH tunnel or HTTPS reverse proxy when accessing it over an untrusted network.
-- `.env` contains secrets and is excluded from Git; never commit it or paste its contents into chat.
-- Vault runs in development mode and is for learning only, not production secrets.
-- Jenkins and Nexus may generate their own first-login credentials inside their persistent volumes; those are not controlled by the Compose environment settings.
-- Optional ELK is resource-heavy. Avoid running it alongside every other stack on a small EC2 instance.
+If Docker cannot bind the new port because another process is using it, the dashboard reports the service and Compose error. Choose a free port and save again. Port changes do not automatically modify AWS Security Group rules.
+
+Changing BIND_IP recreates all currently running services that publish ports. Internal-only services such as Node Exporter, Alloy and cAdvisor are not published by this setting.
+
+### Credentials
+
+- Dashboard admin: username admin; a changed password takes effect immediately and the browser may ask you to authenticate again.
+- Grafana: username admin. If running, the dashboard attempts live password rotation. If stopped, the value is saved for initialization; an existing Grafana volume may require starting Grafana and saving again.
+- SonarDB: if running, the dashboard alters the PostgreSQL sonar user's password and recreates SonarQube to reconnect. If stopped, an existing DB volume may require starting Code Quality and applying the password again.
+- Vault dev token: changing it recreates the Vault development container. Its in-memory development state resets.
+
+### Container images
+
+Image tags are saved to .env and used when a service is next created. Changing an image tag does not pull the image automatically. To fetch a new image over SSH, run docker compose pull SERVICE, then recreate/start the service.
+
+## Troubleshooting
+
+### Dashboard page does not open
+
+    cd /home/ec2-user/toolkit/devops-tools
+    grep -E '^(TOOLKIT_DASHBOARD_BIND|TOOLKIT_DASHBOARD_PORT)=' .env
+    sudo ss -lntp
+
+Confirm the listener address/port, Security Group rule and dashboard process. If the saved listener port is wrong, edit those two values in .env over SSH and rerun ./dashboard/start.sh.
+
+### Docker status unavailable
+
+    sudo systemctl status docker
+    docker compose version
+    docker compose -f compose.yaml ps -a
+
+Ensure the EC2 user can access Docker. On Amazon Linux, if appropriate, add the user to the docker group and log out/in with sudo usermod -aG docker ec2-user.
+
+### Port change did not apply
+
+- Confirm the service was Running when you saved.
+- Read the dashboard result for any Compose error.
+- Check whether the new port is occupied with sudo ss -lntp.
+- Inspect service logs with docker compose -f compose.yaml logs --tail=100 SERVICE.
+- Confirm the EC2 Security Group allows the port from your IP if connecting externally.
+
+## Security and learning-lab limitations
+
+- Restrict dashboard TCP 8765 to your own IP, or use SSH/VPN/HTTPS.
+- Keep tool UI bind at 127.0.0.1 unless direct access is required. If enabling 0.0.0.0, allow only the required ports from your IP.
+- .env contains secrets, is permissioned 0600, and must never be committed.
+- Vault runs in development mode only; it is not production-ready.
+- Elasticsearch security is disabled in this learning Compose stack; keep it private.
+- Jenkins and Nexus may generate their own first-login credentials in persistent volumes.
+- ELK is memory intensive; avoid starting every stack on a small EC2 instance.
+- Stopping containers preserves named volumes. The dashboard does not remove volumes.
