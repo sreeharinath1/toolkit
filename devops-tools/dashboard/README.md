@@ -23,7 +23,7 @@ Then open `http://localhost:8765` in your laptop browser.
 
 ## What it controls
 
-Individual services and groups: CI/CD, Code Quality, Monitoring, Logging, Artifacts, Secrets Lab and optional ELK. Starting a service enables its Compose profile and lets Compose start declared dependencies. Stopping a service preserves its named volumes.
+Individual services and groups: CI/CD, Code Quality (SonarQube and its PostgreSQL database), Monitoring, Logging, Artifacts, Secrets Lab and optional ELK. Starting a service enables its Compose profile and lets Compose start declared dependencies. Group stop includes the SonarQube database. Stopping containers preserves named volumes. Status checks explicitly enable all Compose profiles so inactive-profile containers are still detected.
 
 The panel uses only a fixed service/group allowlist; it does not accept arbitrary shell commands. It binds to `127.0.0.1` only. **Do not change the bind address or expose port 8765 in the EC2 security group.** Access it through SSH tunnelling.
 
