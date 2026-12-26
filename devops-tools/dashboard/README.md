@@ -1,36 +1,56 @@
 # DevOps Toolkit Control Center
 
-A small Python-standard-library dashboard for the existing `compose.yaml` profile-based lab.
+The Python-standard-library dashboard controls the services in `compose.yaml`, initializes missing environment settings, and provides a protected settings page.
 
-## Start
+## Start the dashboard
 
-From `/root/toolkit/devops-tools`:
+From the `devops-tools` directory:
 
 ```bash
 chmod +x dashboard/start.sh
 ./dashboard/start.sh
 ```
 
-Open locally on the EC2 host at `http://127.0.0.1:8765`.
+On first launch, the dashboard creates `.env` from `.env.example`, generates strong unique passwords and writes the file with permissions `0600`. The terminal prints the initial dashboard password **once**. Sign in with username `admin` and that generated password. Save it in a password manager; change it later in **Toolkit configuration**.
 
-From your Windows laptop, create an SSH tunnel (keep it open):
+The dashboard starts even if Docker is stopped. If Docker Compose is unavailable, the dashboard still opens and shows the actual status/action error rather than failing to launch.
 
-```powershell
-ssh -i "C:\\path\\to\\key.pem" -N -L 8765:127.0.0.1:8765 ec2-user@YOUR_EC2_PUBLIC_IP
+## Open from your laptop
+
+The default dashboard listener is `0.0.0.0:8765`, protected by HTTP Basic Authentication. Open:
+
+```text
+http://YOUR_EC2_PUBLIC_IP:8765
 ```
 
-Then open `http://localhost:8765` in your laptop browser.
+In the EC2 Security Group, allow TCP 8765 **only from your own public IP/32**. Do not expose this control panel to `0.0.0.0/0`. Use HTTPS through a reverse proxy/VPN for access over untrusted networks.
 
-## What it controls
+To use localhost-only mode, open **Toolkit configuration**, set Dashboard bind address to `127.0.0.1`, save, then restart the dashboard. Use an SSH tunnel to access it remotely.
 
-Individual services and groups: CI/CD, Code Quality (SonarQube and its PostgreSQL database), Monitoring, Logging, Artifacts, Secrets Lab and optional ELK. Starting a service enables its Compose profile and lets Compose start declared dependencies. Group stop includes the SonarQube database. Stopping containers preserves named volumes. Status checks explicitly enable all Compose profiles so inactive-profile containers are still detected.
+## Configure from the dashboard
 
-The panel uses only a fixed service/group allowlist; it does not accept arbitrary shell commands. It binds to `127.0.0.1` only. **Do not change the bind address or expose port 8765 in the EC2 security group.** Access it through SSH tunnelling.
+Open **Toolkit configuration** to view or change:
 
-## Notes
+- Dashboard bind address and port.
+- Tool web UI bind address and each published service port.
+- Dashboard login password.
+- Grafana admin password (username: `admin`).
+- SonarQube PostgreSQL password.
+- Vault development root token.
 
-- Uses the existing `compose.yaml`; it does not start the historical `docker-compose.yml`.
-- Dashboard requires Python 3 and Docker Compose (plugin or standalone).
-- Optional ELK is memory-intensive. Avoid running it alongside every other stack on a small instance.
-- Vault is configured in development mode and is not suitable for real secrets or production.
-- The dashboard is a local learning-lab control panel, not a production management API.
+Image names and other Compose defaults are prefilled from `.env.example`. The dashboard never overwrites existing non-empty passwords. Changes are written atomically to `.env`; service settings are used on the next service start. Dashboard bind, port and login changes require restarting `./dashboard/start.sh`. If you change the dashboard password, use the new password after restart.
+
+The tool web UI bind address defaults to `127.0.0.1` so individual tools are not published on every network interface by default. Change it to `0.0.0.0` only when needed, and restrict each corresponding EC2 Security Group port to your own IP.
+
+## Services
+
+The dashboard has individual and group start/stop controls for CI/CD, Code Quality, Monitoring, Logging, Artifacts, Secrets Lab and optional ELK. It uses a fixed service/group allowlist and never accepts arbitrary shell commands. Compose named volumes are retained when containers are stopped.
+
+## Important security notes
+
+- The dashboard is protected with HTTP Basic Authentication. Use a strong unique dashboard password and restrict inbound access to your own IP.
+- Basic Authentication is not encrypted by plain HTTP. Use a VPN/SSH tunnel or HTTPS reverse proxy when accessing it over an untrusted network.
+- `.env` contains secrets and is excluded from Git; never commit it or paste its contents into chat.
+- Vault runs in development mode and is for learning only, not production secrets.
+- Jenkins and Nexus may generate their own first-login credentials inside their persistent volumes; those are not controlled by the Compose environment settings.
+- Optional ELK is resource-heavy. Avoid running it alongside every other stack on a small EC2 instance.
