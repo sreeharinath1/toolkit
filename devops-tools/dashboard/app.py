@@ -67,31 +67,67 @@ def parse_env(path):
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        values[key.strip()] = value.strip().strip('"').strip("'")
+        value = value.strip()
+        # Docker Compose .env supports single-quoted literal values and \\' escapes.
+        if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
+            value = value[1:-1].replace("\\'", "'").replace("\\\\", "\\")
+        elif len(value) >= 2 and value[0] == '"' and value[-1] == '"':
+            value = value[1:-1].replace("\\n", "\n").replace("\\r", "\r").replace('\\"', '"').replace("\\\\", "\\")
+        values[key.strip()] = value
     return values
 
 
+def env_encode(value):
+    value = str(value)
+    if re.fullmatch(r"[A-Za-z0-9_./:@%+=,-]*", value):
+        return value
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def write_env(values):
-    lines = ENV_EXAMPLE.read_text().splitlines() if ENV_EXAMPLE.exists() else []
-    seen = set()
+    # Keep the user's existing .env comments and custom entries; append new template defaults.
+    lines = ENV_FILE.read_text().splitlines() if ENV_FILE.exists() else []
+    if not lines and ENV_EXAMPLE.exists():
+        lines = ENV_EXAMPLE.read_text().splitlines()
+    template = ENV_EXAMPLE.read_text().splitlines() if ENV_EXAMPLE.exists() else []
+    existing_keys = {
+        line.split("=", 1)[0].strip()
+        for line in lines
+        if line.strip() and not line.lstrip().startswith("#") and "=" in line
+    }
+    for line in template:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            key = stripped.split("=", 1)[0].strip()
+            if key not in existing_keys:
+                lines.append(line)
+                existing_keys.add(key)
     output = []
+    written = set()
     for line in lines:
         stripped = line.strip()
         if stripped and not stripped.startswith("#") and "=" in stripped:
             key = stripped.split("=", 1)[0].strip()
             if key in values:
-                output.append(key + "=" + values[key])
-                seen.add(key)
+                output.append(key + "=" + env_encode(values[key]))
+                written.add(key)
                 continue
         output.append(line)
     for key, value in values.items():
-        if key not in seen:
-            output.append(key + "=" + value)
-    temp = ENV_FILE.with_suffix(".env.tmp")
-    temp.write_text("\n".join(output) + "\n")
+        if key not in written:
+            output.append(key + "=" + env_encode(value))
+    temp = ENV_FILE.with_name(".env.tmp")
+    with temp.open("w", encoding="utf-8") as handle:
+        handle.write("\n".join(output) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
     temp.chmod(0o600)
     temp.replace(ENV_FILE)
     ENV_FILE.chmod(0o600)
+    persisted = parse_env(ENV_FILE)
+    missing = [key for key, value in values.items() if persisted.get(key) != str(value)]
+    if missing:
+        raise RuntimeError("Configuration verification failed for: " + ", ".join(missing))
 
 
 def ensure_env():
@@ -310,10 +346,16 @@ class Handler(BaseHTTPRequestHandler):
                             return self.send(400, {"error": key + " must be a port from 1 to 65535"})
                     if key in ("TOOLKIT_DASHBOARD_BIND", "BIND_IP") and value not in ("127.0.0.1", "0.0.0.0"):
                         return self.send(400, {"error": key + " must be 127.0.0.1 or 0.0.0.0"})
-                    if key in SECRET_KEYS and not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", value):
-                        return self.send(400, {"error": key + " must be 16-128 characters using letters, numbers, _ or -"})
-                    if "\n" in value or "\r" in value:
-                        return self.send(400, {"error": "Newlines are not allowed in settings"})
+                    if key in SECRET_KEYS and value == "":
+                        # Blank password fields mean keep the current secret unchanged.
+                        continue
+                    if key in SECRET_KEYS and (len(value) < 16 or len(value) > 128 or
+                                               any(ord(ch) < 33 or ord(ch) > 126 for ch in value)):
+                        return self.send(400, {"error": key + " must be 16-128 printable characters with no spaces"})
+                    if key.endswith("_IMAGE") and (not value or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@-]*", value)):
+                        return self.send(400, {"error": key + " must be a valid image name and tag"})
+                    if "\n" in value or "\r" in value or "\x00" in value:
+                        return self.send(400, {"error": "Newlines and control characters are not allowed in settings"})
                     values[key] = value
                 configured_ports = [values.get(key, "") for key in PORT_KEYS]
                 if len(configured_ports) != len(set(configured_ports)):
@@ -410,6 +452,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(500, {"error": (result.stderr or result.stdout)[-1800:]})
             return self.send(200, {"message": ("Started" if kind == "start" else "Stopped") + ": " + ", ".join(services)})
         except Exception as exc:
+            # A runtime Docker/Compose failure must not make a successful .env save look lost.
+            if self.path == "/api/config":
+                try:
+                    persisted = parse_env(ENV_FILE)
+                    requested = json.loads(data and json.dumps(data))
+                    saved_keys = [key for key, value in requested.items()
+                                  if isinstance(value, str) and value.strip() and persisted.get(key) == value.strip()]
+                    if saved_keys:
+                        return self.send(200, {
+                            "message": "Settings saved and verified in .env (" + str(len(saved_keys)) +
+                                       " fields). Runtime apply reported an issue: " + str(exc) +
+                                       ". Review Docker status/logs; saved values will be used on next start."
+                        })
+                except Exception:
+                    pass
             return self.send(500, {"error": str(exc)})
 
     def log_message(self, fmt, *args):
