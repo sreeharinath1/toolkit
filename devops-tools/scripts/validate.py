@@ -25,7 +25,7 @@ for name, service in services.items():
     for mapping in service.get("ports", []):
         spec = mapping if isinstance(mapping, str) else str(mapping.get("published", ""))
         assert "${BIND_IP:-0.0.0.0}" in spec, f"{name} must use configurable BIND_IP: {spec}"
-        match = re.search(r"\\$\\{([A-Z_]+)(?::-([^}]+))?\\}", spec)
+        match = re.search(r"\$\{([A-Z_]+)(?::-([^}]+))?\}", spec)
         assert match, f"Port mapping must use an environment variable: {name} {spec}"
         port_key = match.group(1)
         assert port_key in env, f"Missing {port_key} in .env.example"
