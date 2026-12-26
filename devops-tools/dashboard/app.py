@@ -82,15 +82,16 @@ def compose(*args, timeout=90):
     return subprocess.run(BASE + list(args), cwd=ROOT, text=True, capture_output=True, timeout=timeout)
 
 def status():
-    result = compose("ps", "-a", "--format", "json")
-    rows = []
-    if result.returncode == 0:
-        raw = result.stdout.strip()
-        try:
-            parsed = json.loads(raw) if raw.startswith("[") else [json.loads(line) for line in raw.splitlines() if line.strip()]
-            rows = parsed
-        except json.JSONDecodeError:
-            rows = []
+    # Inspect every Compose profile; otherwise inactive profiles are omitted.
+    result = compose("--profile", "*", "ps", "-a", "--format", "json")
+    if result.returncode != 0:
+        raise RuntimeError((result.stderr or result.stdout or "Docker Compose status failed")[-1800:])
+    raw = result.stdout.strip()
+    try:
+        parsed = json.loads(raw) if raw.startswith("[") else [json.loads(line) for line in raw.splitlines() if line.strip()]
+        rows = parsed if isinstance(parsed, list) else [parsed]
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Could not parse Docker Compose status output: {exc}") from exc
     by_service = {}
     for row in rows:
         name = row.get("Service") or row.get("Name", "")
@@ -111,7 +112,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self.send(200, PAGE, "text/html; charset=utf-8")
         elif self.path == "/api/status":
-            self.send(200, status())
+            try:
+                self.send(200, status())
+            except Exception as exc:
+                self.send(503, {"error": str(exc)})
         else: self.send(404, {"error":"Not found"})
     def do_POST(self):
         if self.path != "/api/action": return self.send(404, {"error":"Not found"})
@@ -119,8 +123,12 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length","0"))
             if length > 2048: return self.send(413, {"error":"Request too large"})
             data = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(data, dict):
+                return self.send(400, {"error":"JSON body must be an object"})
             kind, target = data.get("kind"), data.get("target")
             if kind not in ("start","stop"): return self.send(400, {"error":"Invalid action"})
+            if not isinstance(target, str):
+                return self.send(400, {"error":"Target must be a service or group name"})
             if target.startswith("group:") and target[6:] in GROUPS:
                 group = target[6:]; services = GROUPS[group][1]
             elif target in SERVICES:
