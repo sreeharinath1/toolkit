@@ -21,7 +21,10 @@ CONFIG_KEYS = {
     "BIND_IP", "JENKINS_HTTP_PORT", "SONAR_PORT", "NEXUS_PORT", "GRAFANA_PORT",
     "PROMETHEUS_PORT", "ALERTMANAGER_PORT", "VAULT_PORT", "KIBANA_PORT",
     "ELASTIC_PORT", "LOKI_PORT", "SONAR_DB_PASSWORD", "GRAFANA_ADMIN_PASSWORD",
-    "VAULT_DEV_ROOT_TOKEN",
+    "VAULT_DEV_ROOT_TOKEN", "JENKINS_IMAGE", "SONAR_IMAGE", "POSTGRES_IMAGE", "NEXUS_IMAGE",
+    "VAULT_IMAGE", "PROM_IMAGE", "GRAFANA_IMAGE", "ALERT_IMAGE", "NODE_EXPORTER_IMAGE",
+    "CADVISOR_IMAGE", "BLACKBOX_IMAGE", "LOKI_IMAGE", "ALLOY_IMAGE", "TRIVY_IMAGE",
+    "ELASTIC_IMAGE", "KIBANA_IMAGE",
 }
 PORT_KEYS = {"TOOLKIT_DASHBOARD_PORT", "JENKINS_HTTP_PORT", "SONAR_PORT", "NEXUS_PORT",
              "GRAFANA_PORT", "PROMETHEUS_PORT", "ALERTMANAGER_PORT", "VAULT_PORT",
@@ -123,64 +126,59 @@ except OSError:
 BASE = ["docker", "compose"] if compose_plugin_available else ["docker-compose"]
 BASE += ["-f", str(COMPOSE)]
 
-PAGE = r"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DevOps Toolkit Control Center</title>
+PAGE = r"""<!doctype html><n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevOps Toolkit Control Center</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#263653;--muted:#91a2bd;--text:#edf3ff;--blue:#68a7ff;--green:#36d399;--red:#fb7185}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1c3154 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
-main{max-width:1100px;margin:auto;padding:32px 20px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-h1{font-size:clamp(26px,4vw,40px);margin:0}.sub{color:var(--muted);margin:6px 0 24px}.pill{border:1px solid var(--line);padding:7px 12px;border-radius:99px;color:var(--muted)}
-.notice{background:#172c43;border:1px solid #315477;color:#c8e3ff;padding:12px 14px;border-radius:12px;margin:18px 0}
-.group{margin-top:26px}.group h2{font-size:18px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px}
-.card{background:linear-gradient(145deg,#17233b,#111a2d);border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:0 12px 28px #0002}
-.name{font-size:17px;font-weight:700}.meta{color:var(--muted);font-size:12px;margin-top:3px}.state{display:flex;align-items:center;gap:8px;margin:14px 0;color:var(--muted);font-size:13px}
-.dot{width:8px;height:8px;border-radius:50%;background:#64748b}.dot.running{background:var(--green);box-shadow:0 0 12px #36d39988}.dot.error{background:var(--red)}
-.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#1d2d49;color:var(--text);padding:8px 13px;border-radius:9px;cursor:pointer;font-weight:650}.btn.start{background:#123d38;border-color:#21675b}.btn.stop{background:#40202c;border-color:#713448}.btn:disabled{opacity:.45;cursor:wait}
-.groupbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0}.small{font-size:12px;color:var(--muted)}
-details{margin:18px 0;background:#111b30;border:1px solid var(--line);border-radius:14px;padding:15px}summary{cursor:pointer;font-weight:700;font-size:17px}
-.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:13px;color:#c7d5ea}.field input,.field select{width:100%;background:#0b1426;border:1px solid #344766;color:var(--text);border-radius:8px;padding:10px}
-.formactions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}.hint{font-size:12px;color:var(--muted)}#message{position:sticky;bottom:12px;margin-top:18px;padding:12px;background:#162640;border:1px solid var(--line);border-radius:10px;display:none}
-@media(max-width:520px){main{padding:22px 14px}.groupbar{align-items:flex-start;flex-direction:column}}
-</style></head><body><main>
-<div class="top"><div><h1>DevOps Toolkit</h1><div class="sub">Control Center · Start only what you need</div></div><span class="pill" id="summary">Loading status…</span></div>
-<div class="notice">Configure passwords, service ports and network binding here. Dashboard access is password-protected. Keep EC2 Security Group inbound rules restricted to your own IP. Vault runs in development mode only.</div>
-<details id="settings"><summary>⚙ Toolkit configuration · passwords · network · ports</summary>
-<div class="hint">Dashboard bind, port and login changes require a dashboard restart. Grafana and SonarDB passwords are rotated live when their containers are running; if stopped, saved values are used for first initialization (existing volumes may need the service started before rotating). Changing the Vault dev token recreates Vault and resets its development state.</div>
-<form id="configForm"><div class="formgrid" id="configFields"></div><div class="formactions"><button class="btn start" type="submit">Save configuration</button><button class="btn" type="button" id="reloadConfig">Reload saved values</button><span class="hint">Secrets are stored in devops-tools/.env with file permissions 0600. Never commit this file.</span></div></form>
-</details>
-<div id="groups"></div><div id="message" role="status"></div>
-</main><script>
+:root{color-scheme:dark;--bg:#080e19;--panel:#121e31;--line:#293c57;--muted:#93a7c1;--text:#edf4ff;--cyan:#63d7e6;--green:#48d6a0;--red:#ff718b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(850px 480px at 60% -10%,#1b3b60,transparent 68%),var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif}button,input,select{font:inherit}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}aside{background:#0b1422;border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh}.brand{padding:5px 10px 24px;font-weight:850;letter-spacing:1px}.brand span{display:block;color:var(--muted);font-size:10px;font-weight:500;letter-spacing:2px}.nav{display:block;padding:11px 13px;margin:4px 0;border-radius:9px;color:#aabbd1;cursor:pointer}.nav.active,.nav:hover{background:#1b304b;color:white}.nav b{color:var(--cyan);margin-right:10px}.sidefoot{position:absolute;bottom:20px;color:#788ba5;font-size:11px;line-height:1.8;padding:0 10px}
+main{max-width:1450px;width:100%;padding:28px clamp(16px,3vw,42px) 60px;margin:auto;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--cyan);font-weight:800}.top h1{font-size:clamp(25px,3vw,35px);margin:4px 0}.muted{color:var(--muted)}.subtitle{color:var(--muted)}.pill{border:1px solid #285b53;background:#10332f;color:#8de5c7;border-radius:99px;padding:7px 12px;font-size:12px}
+.hero{margin:22px 0 18px;padding:21px 23px;border:1px solid #315477;border-radius:16px;background:linear-gradient(110deg,#183656,#13253b 70%,#12323a);display:flex;justify-content:space-between;gap:15px;align-items:center}.hero h2{margin:0 0 4px;font-size:19px}.hero p{margin:0;color:#b3c7dd;max-width:700px}.hero strong{font-size:28px;color:#a3dff0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 26px}.stat,.card,.panel{background:linear-gradient(145deg,#15243a,#101a2a);border:1px solid var(--line);border-radius:14px;padding:16px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:27px;margin:5px 0}.sectionhead{display:flex;justify-content:space-between;align-items:end;margin:26px 0 12px}.sectionhead h2{margin:0;font-size:19px}.sectionhead p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.group{margin:22px 0}.groupbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.groupbar h3{margin:0;font-size:15px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}.card{transition:.2s}.card:hover{border-color:#52759b;transform:translateY(-2px)}.name{font-weight:750}.serviceid{font-size:11px;color:#8297b3}.status{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;margin:15px 0}.dot{width:8px;height:8px;border-radius:50%;background:#667991}.dot.up{background:var(--green);box-shadow:0 0 10px #48d6a088}.actions{display:flex;gap:7px;flex-wrap:wrap}.btn{border:1px solid #344b69;background:#1b2d47;color:#eef5ff;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}.btn.primary{background:#145a53;border-color:#26796d}.btn.stop{background:#402432;border-color:#704052}.btn:disabled{opacity:.4;cursor:not-allowed}
+.page{display:none}.page.active{display:block}.settingshead h2{font-size:25px;margin:0}.settingshead p{color:var(--muted);margin:5px 0 18px}.callout{border:1px solid #6a572f;background:#2b2417;color:#f4d89a;padding:12px;border-radius:10px;font-size:12px;margin:12px 0 16px}.configlayout{display:grid;grid-template-columns:175px 1fr;gap:15px}.confignav{position:sticky;top:14px;align-self:start;border:1px solid var(--line);background:#101b2c;padding:8px;border-radius:12px}.confignav button{display:block;width:100%;text-align:left;border:0;background:none;color:#aebed2;padding:10px;border-radius:8px;cursor:pointer}.confignav button.active,.confignav button:hover{background:#1b304b;color:white}.configsection{scroll-margin-top:15px;margin-bottom:13px}.configsection h3{margin:0;font-size:15px}.desc{color:var(--muted);font-size:12px;margin:4px 0 15px}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}.field{min-width:0;display:flex;flex-direction:column;gap:6px}.field label{font-size:12px;font-weight:650;color:#cbd9eb}.field input,.field select{width:100%;min-width:0;background:#091321;color:var(--text);border:1px solid #344b68;border-radius:8px;padding:10px;outline:none}.field input:focus,.field select:focus{border-color:#68b1ff;box-shadow:0 0 0 3px #68b1ff20}.field small{font-size:10px;color:#8499b5}.secretrow{display:flex;gap:6px}.secretrow input{flex:1}.sticky{position:sticky;bottom:12px;background:#0c1728ed;border:1px solid #354b68;padding:11px;border-radius:11px;display:flex;gap:9px;align-items:center;flex-wrap:wrap;backdrop-filter:blur(12px)}.hint{font-size:11px;color:var(--muted)}.empty{border:1px dashed #405572;border-radius:10px;padding:18px;color:var(--muted)}
+#message{display:none;position:fixed;right:20px;bottom:20px;z-index:5;max-width:min(550px,calc(100vw - 40px));white-space:pre-wrap;background:#172b45;border:1px solid #45688d;border-radius:11px;padding:14px;box-shadow:0 16px 45px #0009}
+@media(max-width:820px){.layout{grid-template-columns:1fr}aside{height:auto;position:relative;padding:10px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:3px 8px 10px}.brand span,.sidefoot{display:none}.navrow{display:flex;gap:5px;overflow:auto}.nav{white-space:nowrap;margin:0}.configlayout{grid-template-columns:1fr}.confignav{position:static;display:flex;overflow:auto}.confignav button{white-space:nowrap;width:auto}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:540px){main{padding:18px 12px}.formgrid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.hero{padding:16px}.stat{padding:12px}.stat strong{font-size:22px}}
+</style></head><body><div class="layout"><aside><div class="brand">◈ DEVOPS TOOLKIT<span>EC2 CONTROL PLANE</span></div><div class="navrow"><div class="nav active" data-page="overview"><b>◫</b>Overview</div><div class="nav" data-page="services"><b>▦</b>Services</div><div class="nav" data-page="configuration"><b>⚙</b>Configuration</div></div><div class="sidefoot">LEARNING ENVIRONMENT<br>Docker Compose · EC2<br><span id="bindInfo">Dashboard active</span></div></aside>
+<main><header class="top"><div><div class="eyebrow">INFRASTRUCTURE / CONTROL CENTER</div><h1 id="pageTitle">Your lab, under control.</h1><div class="subtitle" id="pageSub">Start only what you need. Monitor everything from one place.</div></div><div class="actions"><span class="pill">● Authenticated session</span><button class="btn" id="refreshBtn">↻ Refresh</button></div></header>
+<div class="hero"><div><h2>Build. Run. Learn.</h2><p>Manage your DevOps learning environment with on-demand services, live port changes and centralized configuration.</p></div><strong>⌘</strong></div>
+<section class="page active" id="page-overview"><div class="stats"><div class="stat"><small>RUNNING</small><strong id="runningCount">—</strong><small>Active containers</small></div><div class="stat"><small>STOPPED</small><strong id="stoppedCount">—</strong><small>Ready when needed</small></div><div class="stat"><small>MANAGED</small><strong id="totalCount">—</strong><small>Available services</small></div><div class="stat"><small>DOCKER ENGINE</small><strong id="engineState" style="font-size:19px">Checking</strong><small>Compose connection</small></div></div><div class="sectionhead"><div><h2>Service groups</h2><p>Start or stop a complete group, or control each service.</p></div></div><div id="overviewGroups"></div></section>
+<section class="page" id="page-services"><div class="sectionhead"><div><h2>All services</h2><p>Individual runtime status and controls.</p></div></div><div id="allServices"></div></section>
+<section class="page" id="page-configuration"><div class="settingshead"><div class="eyebrow">ENVIRONMENT MANAGEMENT</div><h2>Configuration</h2><p>Manage network, ports, credentials and container images.</p></div><div class="callout">Running tool port changes are applied automatically: the dashboard recreates only the affected service container and keeps its named volumes. Dashboard listener port/bind changes are saved for the next dashboard restart.</div>
+<form id="configForm"><div class="configlayout"><div class="confignav" id="configNav"><button type="button" class="active" data-target="network">Network</button><button type="button" data-target="ports">Service ports</button><button type="button" data-target="credentials">Credentials</button><button type="button" data-target="images">Images</button></div><div>
+<div class="panel configsection" id="network"><h3>Network & dashboard</h3><p class="desc">Dashboard listener and tool UI bind address.</p><div class="formgrid" id="networkFields"></div></div>
+<div class="panel configsection" id="ports"><h3>Service port mapping</h3><p class="desc">Host-side ports. Running services are recreated automatically after save.</p><div class="formgrid" id="portFields"></div></div>
+<div class="panel configsection" id="credentials"><h3>Credentials & secrets</h3><p class="desc">Generate strong values or enter your own. Existing active credentials are rotated where supported.</p><div class="formgrid" id="secretFields"></div></div>
+<div class="panel configsection" id="images"><h3>Container images</h3><p class="desc">Image tags used the next time a service is started or recreated.</p><div class="formgrid" id="imageFields"></div></div>
+<div class="sticky"><button class="btn primary" id="saveBtn" type="submit">Save & apply changes</button><button class="btn" id="reloadConfig" type="button">Discard changes</button><span class="hint">Stored in .env · permissions 0600 · excluded from Git</span></div>
+</div></div></form></section><div id="message" role="status"></div></main></div>
+<script>
 const groups=[["CI/CD","ci"],["Code Quality","quality"],["Monitoring","monitoring"],["Logging","logging"],["Artifacts","artifacts"],["Secrets Lab","secrets"],["ELK · resource-heavy","elk"]];
 const fields=[
-["TOOLKIT_DASHBOARD_BIND","Dashboard bind address","select",["0.0.0.0","127.0.0.1"]],
-["TOOLKIT_DASHBOARD_PORT","Dashboard port","number"],
-["TOOLKIT_DASHBOARD_ADMIN_PASSWORD","Dashboard login password","password"],
-["BIND_IP","Tool web UI bind address","select",["127.0.0.1","0.0.0.0"]],
-["JENKINS_HTTP_PORT","Jenkins port","number"],["SONAR_PORT","SonarQube port","number"],["NEXUS_PORT","Nexus port","number"],
-["GRAFANA_PORT","Grafana port","number"],["PROMETHEUS_PORT","Prometheus port","number"],["ALERTMANAGER_PORT","Alertmanager port","number"],
-["VAULT_PORT","Vault port","number"],["KIBANA_PORT","Kibana port","number"],["ELASTIC_PORT","Elasticsearch port","number"],["LOKI_PORT","Loki port","number"],
-["GRAFANA_ADMIN_PASSWORD","Grafana admin password (user: admin)","password"],
-["SONAR_DB_PASSWORD","SonarQube database password","password"],
-["VAULT_DEV_ROOT_TOKEN","Vault dev root token","password"]
+{key:"TOOLKIT_DASHBOARD_BIND",label:"Dashboard bind address",type:"select",opts:["0.0.0.0","127.0.0.1"],section:"network",help:"Use 0.0.0.0 for EC2 public-IP access; restrict Security Group to your IP."},
+{key:"TOOLKIT_DASHBOARD_PORT",label:"Dashboard port",type:"number",section:"network",help:"Control panel listener. Restart dashboard after changing."},
+{key:"BIND_IP",label:"Tool UI bind address",type:"select",opts:["127.0.0.1","0.0.0.0"],section:"network",help:"Keep loopback unless direct browser access to tool UIs is required."},
+{key:"JENKINS_HTTP_PORT",label:"Jenkins host port",type:"number",section:"ports",service:"jenkins"},{key:"SONAR_PORT",label:"SonarQube host port",type:"number",section:"ports",service:"sonarqube"},{key:"NEXUS_PORT",label:"Nexus host port",type:"number",section:"ports",service:"nexus"},{key:"GRAFANA_PORT",label:"Grafana host port",type:"number",section:"ports",service:"grafana"},{key:"PROMETHEUS_PORT",label:"Prometheus host port",type:"number",section:"ports",service:"prometheus"},{key:"ALERTMANAGER_PORT",label:"Alertmanager host port",type:"number",section:"ports",service:"alertmanager"},{key:"VAULT_PORT",label:"Vault host port",type:"number",section:"ports",service:"vault"},{key:"KIBANA_PORT",label:"Kibana host port",type:"number",section:"ports",service:"kibana"},{key:"ELASTIC_PORT",label:"Elasticsearch host port",type:"number",section:"ports",service:"elasticsearch"},{key:"LOKI_PORT",label:"Loki host port",type:"number",section:"ports",service:"loki"},
+{key:"TOOLKIT_DASHBOARD_ADMIN_PASSWORD",label:"Dashboard admin password",type:"password",section:"credentials",help:"Login username: admin. New password takes effect after dashboard restart."},{key:"GRAFANA_ADMIN_PASSWORD",label:"Grafana admin password",type:"password",section:"credentials",help:"Grafana username: admin."},{key:"SONAR_DB_PASSWORD",label:"SonarQube database password",type:"password",section:"credentials"},{key:"VAULT_DEV_ROOT_TOKEN",label:"Vault development root token",type:"password",section:"credentials",help:"Development mode only. Changing this restarts Vault and resets its dev state."},
+{key:"JENKINS_IMAGE",label:"Jenkins image",type:"text",section:"images"},{key:"SONAR_IMAGE",label:"SonarQube image",type:"text",section:"images"},{key:"POSTGRES_IMAGE",label:"PostgreSQL image",type:"text",section:"images"},{key:"NEXUS_IMAGE",label:"Nexus image",type:"text",section:"images"},{key:"VAULT_IMAGE",label:"Vault image",type:"text",section:"images"},{key:"PROM_IMAGE",label:"Prometheus image",type:"text",section:"images"},{key:"GRAFANA_IMAGE",label:"Grafana image",type:"text",section:"images"},{key:"ALERT_IMAGE",label:"Alertmanager image",type:"text",section:"images"},{key:"NODE_EXPORTER_IMAGE",label:"Node Exporter image",type:"text",section:"images"},{key:"CADVISOR_IMAGE",label:"cAdvisor image",type:"text",section:"images"},{key:"BLACKBOX_IMAGE",label:"Blackbox Exporter image",type:"text",section:"images"},{key:"LOKI_IMAGE",label:"Loki image",type:"text",section:"images"},{key:"ALLOY_IMAGE",label:"Alloy image",type:"text",section:"images"},{key:"TRIVY_IMAGE",label:"Trivy image",type:"text",section:"images"},{key:"ELASTIC_IMAGE",label:"Elasticsearch image",type:"text",section:"images"},{key:"KIBANA_IMAGE",label:"Kibana image",type:"text",section:"images"}
 ];
-const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n};
-async function request(url,body){const r=await fetch(url,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||"Request failed");return j}
-function message(s){const n=document.getElementById("message");n.textContent=s;n.style.display="block"}
-function renderConfig(data){const root=document.getElementById("configFields");root.replaceChildren();for(const [key,label,type,opts] of fields){const wrap=el("div","field");const l=el("label","",label);l.htmlFor=key;wrap.append(l);let input;if(type==="select"){input=document.createElement("select");for(const opt of opts){const o=document.createElement("option");o.value=opt;o.textContent=opt;input.append(o)}}else{input=document.createElement("input");input.type=type;input.autocomplete="new-password";if(type==="number"){input.min="1";input.max="65535"}}input.id=key;input.name=key;input.value=data[key]||"";wrap.append(input);if(type==="password"){const show=el("button","btn","Show");show.type="button";show.onclick=()=>{input.type=input.type==="password"?"text":"password";show.textContent=input.type==="password"?"Show":"Hide"};wrap.append(show)}root.append(wrap)}}
-async function loadConfig(){try{renderConfig(await request("/api/config"))}catch(e){message("Could not load configuration: "+e.message)}}
-document.getElementById("configForm").onsubmit=async e=>{e.preventDefault();const data={};for(const [key] of fields)data[key]=document.getElementById(key).value;try{const r=await request("/api/config",data);message(r.message)}catch(err){message(err.message)}};
+let saved={};let timer;
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n};
+async function req(url,data){const r=await fetch(url,{method:data?"POST":"GET",headers:data?{"Content-Type":"application/json"}:{},body:data?JSON.stringify(data):undefined,cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||"Request failed");return j}
+function toast(s){const n=document.getElementById("message");n.textContent=s;n.style.display="block";clearTimeout(timer);timer=setTimeout(()=>n.style.display="none",12000)}
+function page(p){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id==="page-"+p));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.page===p));const t={overview:["Your lab, under control.","Start only what you need. Monitor everything from one place."],services:["All services","Individual runtime status and controls."],configuration:["Configuration","Manage environment variables and apply runtime changes."]};document.getElementById("pageTitle").textContent=t[p][0];document.getElementById("pageSub").textContent=t[p][1]}
+document.querySelectorAll(".nav").forEach(x=>x.onclick=()=>page(x.dataset.page));
+document.querySelectorAll("#configNav button").forEach(x=>x.onclick=()=>{document.querySelectorAll("#configNav button").forEach(b=>b.classList.toggle("active",b===x));document.getElementById(x.dataset.target).scrollIntoView({behavior:"smooth"})});
+function renderConfig(data){saved=data;for(const section of ["network","ports","credentials","images"]){const root=document.getElementById(section+"Fields");root.replaceChildren();for(const f of fields.filter(x=>x.section===section)){const w=el("div","field");const l=el("label","",f.label);l.htmlFor=f.key;w.append(l);let i;if(f.type==="select"){i=document.createElement("select");f.opts.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;i.append(o)})}else{i=document.createElement("input");i.type=f.type;i.autocomplete="new-password";if(f.type==="number"){i.min="1";i.max="65535"}}i.id=f.key;i.value=data[f.key]||"";if(f.type==="password"){const row=el("div","secretrow");row.append(i);const show=el("button","btn","Show");show.type="button";show.onclick=()=>{i.type=i.type==="password"?"text":"password";show.textContent=i.type==="password"?"Show":"Hide"};const gen=el("button","btn","Generate");gen.type="button";gen.onclick=()=>{const a=new Uint8Array(36);crypto.getRandomValues(a);i.value=Array.from(a,b=>"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-".charAt(b%64)).join("")};row.append(show,gen);w.append(row)}else w.append(i);if(f.help)w.append(el("small","",f.help));if(f.service)w.append(el("small","", "Running service port · "+f.service+" will be recreated on save"));root.append(w)}}document.getElementById("bindInfo").textContent="Bind "+(data.TOOLKIT_DASHBOARD_BIND||"0.0.0.0")+":"+(data.TOOLKIT_DASHBOARD_PORT||"8765")}
+async function loadConfig(){try{renderConfig(await req("/api/config"))}catch(e){toast("Could not load settings: "+e.message)}}
 document.getElementById("reloadConfig").onclick=loadConfig;
-async function action(kind,target,button){button.disabled=true;try{const r=await request("/api/action",{kind,target});message(r.message);await refresh()}catch(e){message(e.message)}finally{button.disabled=false}}
-async function refresh(){try{const data=await request("/api/status");document.getElementById("summary").textContent=data.running+" / "+data.total+" services running";const root=document.getElementById("groups");root.replaceChildren();
-for(const [label,key] of groups){const section=el("section","group");const bar=el("div","groupbar");bar.append(el("h2","",label));const controls=el("div","actions");
-for(const [kind,title] of [["start","Start group"],["stop","Stop group"]]){const b=el("button","btn "+(kind==="start"?"start":"stop"),title);b.onclick=()=>action(kind,"group:"+key,b);controls.append(b)}
-bar.append(controls);section.append(bar);const grid=el("div","grid");
-for(const s of data.services.filter(x=>x.group===key)){const card=el("article","card");card.append(el("div","name",s.label),el("div","meta",s.id));const state=el("div","state");state.append(el("span","dot "+(s.running?"running":"")));state.append(el("span","",s.status));card.append(state);const buttons=el("div","actions");
-for(const [kind,label] of [["start","Start"],["stop","Stop"]]){const b=el("button","btn "+(kind==="start"?"start":"stop"),label);b.disabled=kind==="start"?s.running:!s.running;b.onclick=()=>action(kind,s.id,b);buttons.append(b)}card.append(buttons);grid.append(card)}section.append(grid);root.append(section)}
-}catch(e){document.getElementById("summary").textContent="Status unavailable";message("Docker status: "+e.message)}}
-loadConfig();refresh();setInterval(refresh,12000);
-</script></body></html>"""
+document.getElementById("configForm").onsubmit=async e=>{e.preventDefault();const data={};fields.forEach(f=>data[f.key]=document.getElementById(f.key).value);const b=document.getElementById("saveBtn");b.disabled=true;b.textContent="Saving & applying…";try{const r=await req("/api/config",data);toast(r.message);renderConfig(data);await refresh()}catch(err){toast("Configuration update failed: "+err.message)}finally{b.disabled=false;b.textContent="Save & apply changes"}};
+async function action(kind,target,b){b.disabled=true;try{const r=await req("/api/action",{kind,target});toast(r.message);await refresh()}catch(e){toast(e.message)}finally{b.disabled=false}}
+function card(s){const c=el("article","card"),top=el("div","actions");const title=el("div");title.append(el("div","name",s.label),el("div","serviceid",s.id));top.append(title,el("span","dot "+(s.running?"up":"")));c.append(top);c.append(el("div","status",s.status));const a=el("div","actions");[["start","▶ Start","primary"],["stop","■ Stop","stop"]].forEach(([k,t,cl])=>{const b=el("button","btn "+cl,t);b.disabled=k==="start"?s.running:!s.running;b.onclick=()=>action(k,s.id,b);a.append(b)});c.append(a);return c}
+function render(data,target,controls){const root=document.getElementById(target);root.replaceChildren();groups.forEach(([label,key])=>{const section=el("section","group"),bar=el("div","groupbar");bar.append(el("h3","",label));if(controls){const a=el("div","actions");[["start","Start group","primary"],["stop","Stop group","stop"]].forEach(([k,t,cl])=>{const b=el("button","btn "+cl,t);b.onclick=()=>action(k,"group:"+key,b);a.append(b)});bar.append(a)}section.append(bar);const grid=el("div","cards");const items=data.services.filter(s=>s.group===key);if(items.length)items.forEach(s=>grid.append(card(s)));else grid.append(el("div","empty","No services available"));section.append(grid);root.append(section)})}
+async function refresh(){try{const d=await req("/api/status");document.getElementById("runningCount").textContent=d.running;document.getElementById("stoppedCount").textContent=d.total-d.running;document.getElementById("totalCount").textContent=d.total;document.getElementById("engineState").textContent="Connected";render(d,"overviewGroups",true);render(d,"allServices",false)}catch(e){document.getElementById("engineState").textContent="Offline";toast("Docker status unavailable: "+e.message)}}
+document.getElementById("refreshBtn").onclick=refresh;loadConfig().then(refresh);setInterval(refresh,15000);
+</script></main></div></body></html>"""
 
 
 def compose(*args, timeout=90):
@@ -313,8 +311,32 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(400, {"error": "Each dashboard and service port must be unique"})
                 previous = parse_env(ENV_FILE)
                 write_env(values)
+                for env_key, env_value in values.items():
+                    os.environ[env_key] = env_value
                 notes = []
                 running = running_services()
+                port_services = {
+                    "JENKINS_HTTP_PORT": ["jenkins"], "SONAR_PORT": ["sonarqube"],
+                    "NEXUS_PORT": ["nexus"], "GRAFANA_PORT": ["grafana"],
+                    "PROMETHEUS_PORT": ["prometheus"], "ALERTMANAGER_PORT": ["alertmanager"],
+                    "VAULT_PORT": ["vault"], "KIBANA_PORT": ["kibana"],
+                    "ELASTIC_PORT": ["elasticsearch"], "LOKI_PORT": ["loki"],
+                }
+                changed_services = set()
+                if values.get("BIND_IP") != previous.get("BIND_IP"):
+                    changed_services.update(running.intersection({"jenkins", "sonarqube", "nexus", "grafana",
+                        "prometheus", "alertmanager", "vault", "kibana", "elasticsearch", "loki"}))
+                for env_key, service_names in port_services.items():
+                    if values.get(env_key) != previous.get(env_key):
+                        changed_services.update(running.intersection(service_names))
+                for service_name in sorted(changed_services):
+                    profile = SERVICES[service_name][0]
+                    applied = compose("--profile", profile, "up", "-d", "--force-recreate", service_name, timeout=600)
+                    if applied.returncode:
+                        notes.append("Port/bind apply failed for " + service_name + ": " +
+                                     (applied.stderr or applied.stdout)[-650:])
+                    else:
+                        notes.append(service_name + " recreated with the updated port/bind mapping.")
                 if values.get("GRAFANA_ADMIN_PASSWORD") != previous.get("GRAFANA_ADMIN_PASSWORD"):
                     if "grafana" in running:
                         rotated = compose("exec", "-T", "grafana", "grafana", "cli", "admin", "reset-admin-password",
@@ -343,7 +365,15 @@ class Handler(BaseHTTPRequestHandler):
                         notes.append("Vault token was saved but Vault restart failed: " + (restarted.stderr or restarted.stdout)[-500:])
                     else:
                         notes.append("Vault dev container restarted; its in-memory development secrets were reset.")
-                message = "Configuration saved. Restart the dashboard to apply dashboard bind, port or login changes. Service ports apply when services are recreated."
+                dashboard_changed = (values.get("TOOLKIT_DASHBOARD_BIND") != previous.get("TOOLKIT_DASHBOARD_BIND") or
+                                     values.get("TOOLKIT_DASHBOARD_PORT") != previous.get("TOOLKIT_DASHBOARD_PORT"))
+                message = "Configuration saved. "
+                if changed_services:
+                    message += "Applied changes to running services: " + ", ".join(sorted(changed_services)) + ". "
+                if dashboard_changed:
+                    notes.append("Dashboard listener bind/port was saved; restart dashboard/start.sh to move the control panel listener.")
+                if not changed_services and not notes:
+                    message += "No running service required recreation. New settings will apply on next start."
                 if notes:
                     message += " " + " ".join(notes)
                 return self.send(200, {"message": message})
