@@ -126,7 +126,8 @@ except OSError:
 BASE = ["docker", "compose"] if compose_plugin_available else ["docker-compose"]
 BASE += ["-f", str(COMPOSE)]
 
-PAGE = r"""<!doctype html><n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevOps Toolkit Control Center</title>
+PAGE = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevOps Toolkit Control Center</title>
 <style>
 :root{color-scheme:dark;--bg:#080e19;--panel:#121e31;--line:#293c57;--muted:#93a7c1;--text:#edf4ff;--cyan:#63d7e6;--green:#48d6a0;--red:#ff718b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(850px 480px at 60% -10%,#1b3b60,transparent 68%),var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif}button,input,select{font:inherit}
