@@ -17,3 +17,7 @@ jobs:
         run: docker compose -f devops-tools/compose.yaml config --quiet
       - name: Verify YAML syntax
         run: python -m pip install --quiet pyyaml && python -c "import yaml; yaml.safe_load(open('devops-tools/compose.yaml'))"
+      - name: Validate dashboard Python syntax
+        run: python -m py_compile devops-tools/dashboard/app.py
+      - name: Validate dashboard launcher syntax
+        run: bash -n devops-tools/dashboard/start.sh
