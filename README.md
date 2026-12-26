@@ -611,7 +611,7 @@ Implementation rules:
 ## 13. Security, data and cost precautions
 
 1. **Rotate Jenkins and Nexus admin credentials immediately.** Their initial unlock/bootstrap passwords were pasted into a prior support conversation. Treat those initial values as compromised; create/change administrator credentials through each application's setup. Never publish them in README, commits or logs.
-2. Keep EC2 UI ports loopback-only and access via SSH tunnels or a secured VPN. Lock down port `22` to trusted IPs.
+2. Keep individual tool UI ports loopback-only by default. If you enable public-IP dashboard access, retain Basic Authentication and restrict TCP `8765` to your own IP (/32); prefer an SSH tunnel, VPN or HTTPS reverse proxy. Lock down port `22` to trusted IPs.
 3. The Docker daemon/socket grants powerful host-level capabilities. Alloy mounts `/var/run/docker.sock`; cAdvisor runs privileged; both need an isolated trusted lab host.
 4. Vault dev mode is **not** persistent secure HA secret storage. Do not store real secrets or expose its port.
 5. Optional sample Elasticsearch disables its own security; not for Internet-facing deployment.
