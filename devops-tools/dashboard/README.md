@@ -38,7 +38,7 @@ Open **Toolkit configuration** to view or change:
 - SonarQube PostgreSQL password.
 - Vault development root token.
 
-Image names and other Compose defaults are prefilled from `.env.example`. The dashboard never overwrites existing non-empty passwords. Changes are written atomically to `.env`; service settings are used on the next service start. Dashboard bind, port and login changes require restarting `./dashboard/start.sh`. If you change the dashboard password, use the new password after restart.
+Image names and other Compose defaults are prefilled from `.env.example`. The dashboard never overwrites existing non-empty passwords. Changes are written atomically to `.env`. If Grafana or SonarDB is running, changing its password also rotates the live account; if stopped, the new value is used on first initialization, while an existing persistent volume may need the service started before you save the new password again. Changing the Vault dev token recreates Vault and resets its development state. Dashboard bind, port and login changes require restarting `./dashboard/start.sh`. If you change the dashboard password, use the new password after restart.
 
 The tool web UI bind address defaults to `127.0.0.1` so individual tools are not published on every network interface by default. Change it to `0.0.0.0` only when needed, and restrict each corresponding EC2 Security Group port to your own IP.
 
