@@ -61,7 +61,7 @@ Changing dashboard bind or port restarts the dashboard listener automatically. R
 
 When a changed service is running, Save & apply executes Docker Compose with --force-recreate for that service. The old container is replaced and the new host port is applied; named volumes are retained. Stopped services use the new port on their next start.
 
-If Docker cannot bind the new port because another process is using it, the dashboard reports the service and Compose error. Choose a free port and save again. Port changes do not automatically modify AWS Security Group rules.
+If Docker cannot bind the new port because another process is using it, the dashboard reports the service and Compose error. A Docker/Compose runtime failure after the `.env` write is reported separately: the UI confirms that settings were persisted and verified even if a running container could not be updated. Choose a free port and save again. Port changes do not automatically modify AWS Security Group rules.
 
 Changing BIND_IP recreates all currently running services that publish ports. Internal-only services such as Node Exporter, Alloy and cAdvisor are not published by this setting.
 
