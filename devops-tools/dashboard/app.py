@@ -12,6 +12,7 @@ PORT = int(os.environ.get("TOOLKIT_DASHBOARD_PORT", "8765"))
 SERVICES = {
     "jenkins": ("ci", "Jenkins", "CI/CD"),
     "sonarqube": ("quality", "SonarQube", "Code Quality"),
+    "sonar-db": ("quality", "SonarQube PostgreSQL", "Code Quality"),
     "nexus": ("artifacts", "Nexus", "Artifacts"),
     "vault": ("secrets", "Vault (dev mode)", "Secrets Lab"),
     "prometheus": ("monitoring", "Prometheus", "Monitoring"),
@@ -27,7 +28,7 @@ SERVICES = {
 }
 GROUPS = {
     "ci": ("CI/CD", ["jenkins"]),
-    "quality": ("Code Quality", ["sonarqube"]),
+    "quality": ("Code Quality", ["sonarqube", "sonar-db"]),
     "monitoring": ("Monitoring", ["prometheus", "grafana", "alertmanager", "node-exporter", "cadvisor", "blackbox-exporter"]),
     "logging": ("Logging", ["loki", "alloy"]),
     "artifacts": ("Artifacts", ["nexus"]),
@@ -119,6 +120,11 @@ class Handler(BaseHTTPRequestHandler):
         else: self.send(404, {"error":"Not found"})
     def do_POST(self):
         if self.path != "/api/action": return self.send(404, {"error":"Not found"})
+        # Reject cross-origin browser requests to reduce localhost CSRF exposure.
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        if origin and origin not in ("http://" + host, "https://" + host):
+            return self.send(403, {"error":"Cross-origin actions are not allowed"})
         try:
             length = int(self.headers.get("Content-Length","0"))
             if length > 2048: return self.send(413, {"error":"Request too large"})
