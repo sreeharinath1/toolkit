@@ -326,9 +326,9 @@ docker-compose -f compose.yaml \
 
 ## 7. Open each web UI securely
 
-Services are intentionally published to **EC2 localhost only** (`127.0.0.1`), not directly to the instance public IP.
+The dashboard and published tool endpoints default to **all EC2 interfaces** (`0.0.0.0`) for direct public-IP access. This does not open AWS networking by itself: add Security Group ingress only from your current public IP (/32), never `0.0.0.0/0`. Use SSH/VPN/HTTPS on untrusted networks.
 
-From **Windows PowerShell on your laptop**, leave the SSH tunnel open while using the browser:
+For direct access, use `http://YOUR_EC2_PUBLIC_IP:PORT` after adding a narrowly scoped Security Group rule. Alternatively, from **Windows PowerShell**, use this SSH tunnel:
 
 ```powershell
 ssh -i "C:\path\to\your-key.pem" -N -L 8080:127.0.0.1:8080 -L 9000:127.0.0.1:9000 -L 8081:127.0.0.1:8081 -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 ec2-user@YOUR_EC2_PUBLIC_IP
@@ -344,6 +344,11 @@ Use the actual SSH user/key/hostname; Amazon Linux 2023 commonly uses `ec2-user`
 | Grafana | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 | Alertmanager | http://localhost:9093 |
+| Node Exporter | http://localhost:9100 |
+| cAdvisor | http://localhost:8082 |
+| Blackbox Exporter | http://localhost:9115 |
+| Loki | http://localhost:3100 |
+| Alloy UI | http://localhost:12345 |
 
 The URLs above are **not public websites**: they work only when the relevant local port forwards are active.
 
