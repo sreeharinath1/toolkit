@@ -116,10 +116,11 @@ ENV_CREATED, ENV_VALUES, ADMIN_PASSWORD_GENERATED = ensure_env()
 PORT = int(os.environ.get("TOOLKIT_DASHBOARD_PORT", "8765"))
 BIND = os.environ.get("TOOLKIT_DASHBOARD_BIND", "0.0.0.0")
 COMPOSE = Path(os.environ.get("TOOLKIT_COMPOSE_FILE", str(COMPOSE)))
-if subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0:
-    BASE = ["docker", "compose"]
-else:
-    BASE = ["docker-compose"]
+try:
+    compose_plugin_available = subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0
+except OSError:
+    compose_plugin_available = False
+BASE = ["docker", "compose"] if compose_plugin_available else ["docker-compose"]
 BASE += ["-f", str(COMPOSE)]
 
 PAGE = r"""<!doctype html>
