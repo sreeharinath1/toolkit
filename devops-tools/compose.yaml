@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [ci]
-    ports: ["${BIND_IP:-127.0.0.1}:${JENKINS_HTTP_PORT}:8080"]
+    ports: ["${BIND_IP:-0.0.0.0}:${JENKINS_HTTP_PORT}:8080"]
     volumes: [jenkins_data:/var/jenkins_home]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/login >/dev/null || exit 1"]
@@ -35,7 +35,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [quality]
-    ports: ["${BIND_IP:-127.0.0.1}:${SONAR_PORT}:9000"]
+    ports: ["${BIND_IP:-0.0.0.0}:${SONAR_PORT}:9000"]
     volumes:
       - sonar_data:/opt/sonarqube/data
       - sonar_extensions:/opt/sonarqube/extensions
@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [artifacts]
-    ports: ["${BIND_IP:-127.0.0.1}:${NEXUS_PORT}:8081"]
+    ports: ["${BIND_IP:-0.0.0.0}:${NEXUS_PORT}:8081"]
     volumes: [nexus_data:/nexus-data]
     stop_grace_period: 120s
     logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
@@ -60,7 +60,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [secrets]
-    ports: ["${BIND_IP:-127.0.0.1}:${VAULT_PORT}:8200"]
+    ports: ["${BIND_IP:-0.0.0.0}:${VAULT_PORT}:8200"]
     volumes: [vault_data:/vault/file]
     environment:
       VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN:-dev-only-change-me}
@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [monitoring]
-    ports: ["${BIND_IP:-127.0.0.1}:${PROMETHEUS_PORT}:9090"]
+    ports: ["${BIND_IP:-0.0.0.0}:${PROMETHEUS_PORT}:9090"]
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [monitoring]
-    ports: ["${BIND_IP:-127.0.0.1}:${GRAFANA_PORT}:3000"]
+    ports: ["${BIND_IP:-0.0.0.0}:${GRAFANA_PORT}:3000"]
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -102,7 +102,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [monitoring]
-    ports: ["${BIND_IP:-127.0.0.1}:${ALERTMANAGER_PORT}:9093"]
+    ports: ["${BIND_IP:-0.0.0.0}:${ALERTMANAGER_PORT}:9093"]
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager_data:/alertmanager
@@ -112,6 +112,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [monitoring]
+    ports: ["${BIND_IP:-0.0.0.0}:${NODE_EXPORTER_PORT}:9100"]
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
@@ -129,12 +130,14 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
     privileged: true
+    ports: ["${BIND_IP:-0.0.0.0}:${CADVISOR_PORT}:8080"]
     logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
   blackbox-exporter:
     image: ${BLACKBOX_IMAGE}
     restart: unless-stopped
     networks: [tools]
     profiles: [monitoring]
+    ports: ["${BIND_IP:-0.0.0.0}:${BLACKBOX_PORT}:9115"]
     volumes: ["./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro"]
     logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
   loki:
@@ -142,7 +145,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [logging]
-    ports: ["${BIND_IP:-127.0.0.1}:${LOKI_PORT}:3100"]
+    ports: ["${BIND_IP:-0.0.0.0}:${LOKI_PORT}:3100"]
     volumes:
       - ./logging/loki.yml:/etc/loki/config.yml:ro
       - loki_data:/loki
@@ -156,6 +159,7 @@ services:
     volumes:
       - ./logging/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports: ["${BIND_IP:-0.0.0.0}:${ALLOY_PORT}:12345"]
     command: ["run", "/etc/alloy/config.alloy", "--server.http.listen-addr=0.0.0.0:12345"]
     logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
   elasticsearch:
@@ -163,7 +167,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [elk]
-    ports: ["${BIND_IP:-127.0.0.1}:${ELASTIC_PORT}:9200"]
+    ports: ["${BIND_IP:-0.0.0.0}:${ELASTIC_PORT}:9200"]
     volumes: [elastic_data:/usr/share/elasticsearch/data]
     environment:
       discovery.type: single-node
@@ -180,7 +184,7 @@ services:
     restart: unless-stopped
     networks: [tools]
     profiles: [elk]
-    ports: ["${BIND_IP:-127.0.0.1}:${KIBANA_PORT}:5601"]
+    ports: ["${BIND_IP:-0.0.0.0}:${KIBANA_PORT}:5601"]
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     depends_on:
