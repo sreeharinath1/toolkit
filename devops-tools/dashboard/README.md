@@ -28,7 +28,7 @@ On first run, the terminal prints the generated dashboard login once. Username: 
 
 ## Open the dashboard
 
-Default address: http://YOUR_EC2_PUBLIC_IP:8765 (bind 0.0.0.0, port 8765).
+Default address: http://YOUR_EC2_PUBLIC_IP:8765 (bind 0.0.0.0, port 8765). Tool UI ports also default to 0.0.0.0 so they can be opened directly through the EC2 public IP when their service profile is running.
 
 In the EC2 Security Group, allow TCP 8765 only from your current public IP as a /32 source. Never expose this administration panel to 0.0.0.0/0. Basic Authentication protects the dashboard, but plain HTTP does not encrypt credentials. Use an SSH tunnel, VPN or HTTPS reverse proxy over untrusted networks.
 
@@ -40,7 +40,7 @@ Open Configuration in the left navigation. Settings are grouped into Network, Se
 
 - Dashboard bind: 0.0.0.0 listens on all EC2 interfaces; 127.0.0.1 is local-only.
 - Dashboard port: listener port for the control panel.
-- Tool UI bind: 127.0.0.1 keeps individual tool UIs private to the EC2 host; 0.0.0.0 publishes them on all interfaces.
+- Tool UI bind: defaults to 0.0.0.0 so published service ports listen on all EC2 interfaces; 127.0.0.1 switches them back to EC2-local only. This setting affects every published UI/exporter port.
 
 Changing dashboard bind or port restarts the dashboard listener automatically. Reopen the browser at the new address/port. If the selected port is occupied or blocked by the Security Group, recover over SSH by editing TOOLKIT_DASHBOARD_BIND and TOOLKIT_DASHBOARD_PORT in devops-tools/.env, then start the dashboard again.
 
@@ -58,12 +58,16 @@ Changing dashboard bind or port restarts the dashboard listener automatically. R
 | KIBANA_PORT | Kibana | 5601 |
 | ELASTIC_PORT | Elasticsearch | 9200 |
 | LOKI_PORT | Loki | 3100 |
+| NODE_EXPORTER_PORT | Node Exporter | 9100 |
+| CADVISOR_PORT | cAdvisor | 8082 (container 8080) |
+| BLACKBOX_PORT | Blackbox Exporter | 9115 |
+| ALLOY_PORT | Alloy UI | 12345 |
 
-When a changed service is running, Save & apply executes Docker Compose with --force-recreate for that service. The old container is replaced and the new host port is applied; named volumes are retained. Stopped services use the new port on their next start.
+When a changed service is running, Save & apply executes Docker Compose with --force-recreate for that service. The old container is replaced and the new host port is applied; named volumes are retained. Stopped services use the new port on their next start. Defaults: Jenkins 8080, SonarQube 9000, Nexus 8081, Grafana 3000, Prometheus 9090, Alertmanager 9093, Vault 8200, Kibana 5601, Elasticsearch 9200, Loki 3100, Node Exporter 9100, cAdvisor 8082, Blackbox Exporter 9115, Alloy UI 12345.
 
 If Docker cannot bind the new port because another process is using it, the dashboard reports the service and Compose error. A Docker/Compose runtime failure after the `.env` write is reported separately: the UI confirms that settings were persisted and verified even if a running container could not be updated. Choose a free port and save again. Port changes do not automatically modify AWS Security Group rules.
 
-Changing BIND_IP recreates all currently running services that publish ports. Internal-only services such as Node Exporter, Alloy and cAdvisor are not published by this setting.
+Changing BIND_IP recreates all currently running services that publish ports, including Node Exporter, cAdvisor, Blackbox Exporter and Alloy. Existing `.env` files keep their previous value: after updating an older checkout, select `0.0.0.0` in Network and press Save & apply changes once to migrate running containers.
 
 ### Credentials
 

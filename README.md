@@ -76,11 +76,11 @@ Developer pushes application source to GitHub
 | `monitoring` | Prometheus | Collect and query metrics | `9090` |
 | `monitoring` | Grafana | Dashboards and data-source queries | `3000` |
 | `monitoring` | Alertmanager | Route Prometheus alerts; receiver must be configured | `9093` |
-| `monitoring` | Node Exporter | EC2 host metrics | Internal `9100` |
-| `monitoring` | cAdvisor | Container usage metrics | Internal `8080` |
-| `monitoring` | Blackbox Exporter | HTTP probe checks | Internal `9115` |
+| `monitoring` | Node Exporter | EC2 host metrics | `9100` |
+| `monitoring` | cAdvisor | Container usage metrics | `8082` (container `8080`) |
+| `monitoring` | Blackbox Exporter | HTTP probe checks | `9115` |
 | `logging` | Loki | Log storage and querying | `3100` |
-| `logging` | Grafana Alloy | Collect Docker container logs and send to Loki | Internal |
+| `logging` | Grafana Alloy | Collect Docker container logs and send to Loki | UI `12345` |
 | `secrets` | Vault **dev** | Practice secrets APIs; **not secure/HA** | `8200` |
 | `elk` | Elasticsearch | Optional heavy log-search learning lab | `9200` |
 | `elk` | Kibana | Optional Elasticsearch search UI | `5601` |
@@ -326,15 +326,15 @@ docker-compose -f compose.yaml \
 
 ## 7. Open each web UI securely
 
-Services are intentionally published to **EC2 localhost only** (`127.0.0.1`), not directly to the instance public IP.
+Fresh installs default the dashboard and all published tool endpoints to **all EC2 interfaces** (`0.0.0.0`) for direct public-IP access. Existing `.env` files preserve their previous setting; after updating, open Dashboard → Configuration → Network, select `0.0.0.0` for Tool UI bind and Save & apply once to recreate running services. This does not open AWS networking by itself: add Security Group ingress only from your current public IP (/32), never `0.0.0.0/0`. Use SSH/VPN/HTTPS on untrusted networks.
 
-From **Windows PowerShell on your laptop**, leave the SSH tunnel open while using the browser:
+For direct access, use `http://YOUR_EC2_PUBLIC_IP:PORT` after adding a narrowly scoped Security Group rule. Alternatively, from **Windows PowerShell**, use this SSH tunnel:
 
 ```powershell
 ssh -i "C:\path\to\your-key.pem" -N -L 8080:127.0.0.1:8080 -L 9000:127.0.0.1:9000 -L 8081:127.0.0.1:8081 -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 ec2-user@YOUR_EC2_PUBLIC_IP
 ```
 
-Use the actual SSH user/key/hostname; Amazon Linux 2023 commonly uses `ec2-user` even if you later switch to `root` on the EC2 terminal. If a local port is already occupied, change the **left-hand** forwarding port. Do **not** open EC2 security-group ports 8080, 8081, 9000, 3000, 9090 or 3100 just to see the UI.
+Use the actual SSH user/key/hostname; Amazon Linux 2023 commonly uses `ec2-user` even if you later switch to `root` on the EC2 terminal. If a local port is already occupied, change the **left-hand** forwarding port. The tunnel method needs only SSH (`22`) in the Security Group. For direct access, add TCP ingress only from your current public IP (/32) for the dashboard `8765` and the service ports you actually run: `8080, 9000, 8081, 3000, 9090, 9093, 8200, 5601, 9200, 3100, 9100, 8082, 9115, 12345`. Never use `0.0.0.0/0`.
 
 | UI | URL **on your laptop** with tunnel running |
 |---|---|
@@ -344,8 +344,13 @@ Use the actual SSH user/key/hostname; Amazon Linux 2023 commonly uses `ec2-user`
 | Grafana | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 | Alertmanager | http://localhost:9093 |
+| Node Exporter | http://localhost:9100 |
+| cAdvisor | http://localhost:8082 |
+| Blackbox Exporter | http://localhost:9115 |
+| Loki | http://localhost:3100 |
+| Alloy UI | http://localhost:12345 |
 
-The URLs above are **not public websites**: they work only when the relevant local port forwards are active.
+The URLs above are local tunnel endpoints. For direct EC2 access, use `http://YOUR_EC2_PUBLIC_IP:PORT` with the matching Security Group rule. Only services whose Compose profile is running will respond. PostgreSQL stays internal and Trivy has no web port.
 
 ## 8. First login and setup
 
