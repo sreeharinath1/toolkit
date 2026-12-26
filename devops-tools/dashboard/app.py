@@ -283,11 +283,14 @@ class Handler(BaseHTTPRequestHandler):
                             return self.send(400, {"error": key + " must be a port from 1 to 65535"})
                     if key in ("TOOLKIT_DASHBOARD_BIND", "BIND_IP") and value not in ("127.0.0.1", "0.0.0.0"):
                         return self.send(400, {"error": key + " must be 127.0.0.1 or 0.0.0.0"})
-                    if key in SECRET_KEYS and len(value) < 16:
-                        return self.send(400, {"error": key + " must contain at least 16 characters"})
+                    if key in SECRET_KEYS and not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", value):
+                        return self.send(400, {"error": key + " must be 16-128 characters using letters, numbers, _ or -"})
                     if "\n" in value or "\r" in value:
                         return self.send(400, {"error": "Newlines are not allowed in settings"})
                     values[key] = value
+                configured_ports = [values.get(key, "") for key in PORT_KEYS]
+                if len(configured_ports) != len(set(configured_ports)):
+                    return self.send(400, {"error": "Each dashboard and service port must be unique"})
                 write_env(values)
                 return self.send(200, {"message": "Configuration saved. Restart the dashboard to apply dashboard bind, port or login changes. New service settings apply the next time that service starts."})
             if self.path != "/api/action":
