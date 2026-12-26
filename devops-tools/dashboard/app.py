@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ROOT / "compose.yaml"
@@ -125,6 +126,7 @@ except OSError:
     compose_plugin_available = False
 BASE = ["docker", "compose"] if compose_plugin_available else ["docker-compose"]
 BASE += ["-f", str(COMPOSE)]
+ACTIVE_SERVER = None
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevOps Toolkit Control Center</title>
@@ -184,6 +186,12 @@ document.getElementById("refreshBtn").onclick=refresh;loadConfig().then(refresh)
 
 def compose(*args, timeout=90):
     return subprocess.run(BASE + list(args), cwd=ROOT, text=True, capture_output=True, timeout=timeout)
+
+
+def restart_dashboard_listener():
+    time.sleep(1.2)
+    if ACTIVE_SERVER is not None:
+        ACTIVE_SERVER.shutdown()
 
 
 def running_services():
@@ -372,12 +380,15 @@ class Handler(BaseHTTPRequestHandler):
                 if changed_services:
                     message += "Applied changes to running services: " + ", ".join(sorted(changed_services)) + ". "
                 if dashboard_changed:
-                    notes.append("Dashboard listener bind/port was saved; restart dashboard/start.sh to move the control panel listener.")
+                    notes.append("Dashboard listener is restarting on the new bind address/port. Reopen the page at the updated address if needed.")
                 if not changed_services and not notes:
                     message += "No running service required recreation. New settings will apply on next start."
                 if notes:
                     message += " " + " ".join(notes)
-                return self.send(200, {"message": message})
+                response = self.send(200, {"message": message})
+                if dashboard_changed:
+                    Thread(target=restart_dashboard_listener, daemon=True).start()
+                return response
             if self.path != "/api/action":
                 return self.send(404, {"error": "Not found"})
             kind, target = data.get("kind"), data.get("target")
@@ -414,6 +425,18 @@ if __name__ == "__main__":
         print("Dashboard username: admin")
         print("Dashboard initial password: " + os.environ["TOOLKIT_DASHBOARD_ADMIN_PASSWORD"])
         print("Save this password now; it can be changed in Dashboard Settings.")
-    print("Toolkit dashboard listening on http://" + BIND + ":" + str(PORT))
     print("Restrict the EC2 Security Group to your own public IP.")
-    ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
+    while True:
+        current = parse_env(ENV_FILE)
+        BIND = current.get("TOOLKIT_DASHBOARD_BIND", "0.0.0.0")
+        PORT = int(current.get("TOOLKIT_DASHBOARD_PORT", "8765"))
+        try:
+            ACTIVE_SERVER = ThreadingHTTPServer((BIND, PORT), Handler)
+        except OSError as exc:
+            print("Dashboard listener could not bind to " + BIND + ":" + str(PORT) + ": " + str(exc))
+            raise
+        print("Toolkit dashboard listening on http://" + BIND + ":" + str(PORT))
+        ACTIVE_SERVER.serve_forever()
+        ACTIVE_SERVER.server_close()
+        ACTIVE_SERVER = None
+        print("Dashboard listener stopped; applying saved listener configuration...")
